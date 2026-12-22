@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Онтология{% endblock %}
+{% block content %}
+<h1>Онтология</h1>
+{% if metadata.problems %}
+  <div class="alert error"><strong>Ошибки:</strong> {{ metadata.problems | join("; ") }}</div>
+{% endif %}
+<section class="card">
+  <dl class="meta-list">
+    <dt>Файл</dt><dd><code>{{ metadata.path }}</code></dd>
+    <dt>Название</dt><dd>{{ metadata.title or "—" }}</dd>
+    <dt>Источник</dt><dd>{{ metadata.source or "—" }}</dd>
+    <dt>Понятий</dt><dd>{{ metadata.entries }}</dd>
+    <dt>Триплетов</dt><dd>{{ metadata.triples }}</dd>
+    <dt>Классов / свойств</dt><dd>{{ metadata.classes }} / {{ metadata.properties }}</dd>
+    <dt>SHA-256</dt><dd><code>{{ metadata.sha256 }}</code></dd>
+  </dl>
+  <p class="muted">Онтология читается отдельным RDF-инструментом (rdflib); Qdrant не выполняет OWL-вывод. Источник онтологии — книга Зоммера, она не входит в корпус RAG.</p>
+</section>
+
+<div class="two-column">
+  <section class="card">
+    <h2>Понятия</h2>
+    <ul class="entry-list">
+      {% for entry in entries %}
+        <li>
+          <a href="/admin/ontology?uri={{ entry.uri | urlencode }}" {% if entry.uri == selected_uri %}aria-current="true"{% endif %}>
+            {{ entry.labels[0] if entry.labels else entry.local_name }}
+          </a>
+          <small class="muted">{{ entry.local_name }}</small>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+  <section class="card">
+    <h2>{% if selected %}{{ selected.labels[0] if selected.labels else selected.local_name }}{% else %}Выберите понятие{% endif %}</h2>
+    {% if selected %}
+      <p><code>{{ selected.uri }}</code></p>
+      {% if selected.definition %}<p>{{ selected.definition }}</p>{% endif %}
+      {% if selected.note %}<p class="muted">{{ selected.note }}</p>{% endif %}
+      <h3>Связи ({{ selected.relations_total }})</h3>
+      {% if selected.relations %}
+        <ul class="plain-list">
+          {% for rel in selected.relations %}
+            <li>
+              {% if rel.direction == "out" %}{{ rel.predicate_label }} → <strong>{{ rel.target_label }}</strong>{% else %}<strong>{{ rel.target_label }}</strong> → {{ rel.predicate_label }}{% endif %}
+              {% if rel.is_uri %}<small class="muted">{{ rel.target }}</small>{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">Связей не найдено.</p>
+      {% endif %}
+      {% if linked_cards %}
+        <h3>Wiki-карточки с этим URI</h3>
+        <ul>{% for card in linked_cards %}<li><a href="/admin/wiki/{{ card.id | urlencode }}">{{ card.title }}</a> [{{ card.status }}]</li>{% endfor %}</ul>
+      {% endif %}
+    {% else %}
+      <p class="muted">Нажмите на понятие в списке слева, чтобы увидеть определение и связи RDF.</p>
+    {% endif %}
+  </section>
+</div>
+
+<section class="card">
+  <h2>Редактирование Turtle (только администратор)</h2>
+  <p class="muted">Перед сохранением выполняется разбор Turtle и проверка меток. Предыдущая версия автоматически сохраняется в истории; неудачное сохранение не меняет файл.</p>
+  <form method="post" action="/admin/ontology/save" class="stack-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="note">Комментарий к изменению</label>
+    <input id="note" name="note" type="text" placeholder="Что изменено и зачем">
+    <label for="text">Содержимое TTL</label>
+    <textarea id="text" name="text" rows="22" class="mono" spellcheck="false">{{ ttl_text }}</textarea>
+    <div class="form-actions">
+      <button type="submit" class="primary-button">Проверить и сохранить</button>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <h2>История версий</h2>
+  {% if versions %}
+    <table class="data-table">
+      <thead><tr><th>Версия</th><th>SHA-256</th><th>Создана</th><th>Кто</th><th>Комментарий</th><th></th></tr></thead>
+      <tbody>
+        {% for version in versions %}
+          <tr>
+            <td><code>{{ version.version_id }}</code></td>
+            <td><code>{{ version.sha256[:12] }}…</code></td>
+            <td>{{ version.created_at }}</td>
+            <td>{{ version.actor }}</td>
+            <td>{{ version.note }}</td>
+            <td>
+              <form method="post" action="/admin/ontology/restore" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="version_id" value="{{ version.version_id }}">
+                <button type="submit">Восстановить</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">Сохранённых версий пока нет.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Аудит онтологии</h2>
+  {% if audit_entries %}
+    <ul class="plain-list">
+      {% for entry in audit_entries | reverse %}
+        <li><code>{{ entry.timestamp }}</code> <strong>{{ entry.action }}</strong> — {{ entry.actor }} {{ entry.details.note or "" }}</li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="muted">Записей пока нет.</p>
+  {% endif %}
+</section>
+{% endblock %}

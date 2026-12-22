@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Ошибка {{ status_code or "" }}{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Ошибка {{ status_code or "" }}</h1>
+  <p>{{ error or "Произошла ошибка." }}</p>
+  <p><a href="/">На главную</a>{% if is_authenticated %} · <a href="/admin">В панель</a>{% endif %}</p>
+</section>
+{% endblock %}

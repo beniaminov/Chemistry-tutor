@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Материалы и индекс{% endblock %}
+{% block content %}
+<h1>Материалы и индексация</h1>
+
+<section class="card">
+  <h2>Разрешённый учебник</h2>
+  {% if status.source.exists %}
+    <dl class="meta-list">
+      <dt>Файл</dt><dd>{{ status.source.name }}</dd>
+      <dt>Путь</dt><dd><code>{{ status.source.path }}</code></dd>
+      <dt>Размер</dt><dd>{{ status.source.size }} байт</dd>
+      <dt>SHA-256</dt><dd><code>{{ status.source.sha256 }}</code></dd>
+      <dt>Изменён</dt><dd>{{ status.source.modified_at }}</dd>
+    </dl>
+  {% else %}
+    <p class="alert error">Файл учебника не найден.</p>
+  {% endif %}
+  <p class="muted">В корпус RAG допускается только этот PDF. Книга Зоммера используется лишь как источник онтологии и не индексируется.</p>
+
+  <h3>Загрузка новой версии утверждённого PDF</h3>
+  <form method="post" action="/admin/materials/upload" enctype="multipart/form-data" class="stack-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="file">PDF-файл (имя должно совпадать с утверждённым учебником)</label>
+    <input id="file" name="file" type="file" accept="application/pdf" required>
+    <p class="muted">Перед заменой создаётся резервная копия в <code>.local-data/backups/</code>. Другие PDF будут отклонены.</p>
+    <div class="form-actions">
+      <button type="submit" class="primary-button">Загрузить PDF</button>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Индекс Qdrant</h2>
+  <dl class="meta-list">
+    <dt>Активная коллекция</dt><dd><code>{{ status.index.collection or "—" }}</code></dd>
+    <dt>Фрагментов</dt><dd>{{ status.index.points }}</dd>
+    <dt>Связано с онтологией</dt><dd>{{ status.index.ontology_linked }}</dd>
+    <dt>Манифест</dt><dd>{% if status.manifest %}обновлён {{ status.manifest.updated_at }}{% else %}отсутствует{% endif %}</dd>
+    {% if status.manifest %}
+      <dt>Index signature</dt><dd><code>{{ status.manifest.index_signature }}</code></dd>
+    {% endif %}
+  </dl>
+  {% if status.index.error %}<p class="alert error">{{ status.index.error }}</p>{% endif %}
+  <form method="post" action="/admin/materials/reindex" class="inline-block">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" class="primary-button">Запустить полную переиндексацию</button>
+  </form>
+  <p class="muted">Переиндексация выполняется локально в фоне (OCR + E5) и может занять 15–20 минут. Активная коллекция переключится только после успешной проверки новой версии.</p>
+</section>
+
+{% if selected_job %}
+<section class="card" data-job-id="{{ selected_job.id }}">
+  <h2>Задача переиндексации <code>{{ selected_job.id }}</code></h2>
+  <p>Статус: <span class="badge status-{{ selected_job.status }}" data-job-status>{{ selected_job.status }}</span></p>
+  <p class="muted">Начата: {{ selected_job.started_at or "—" }}, завершена: {{ selected_job.finished_at or "—" }}</p>
+  {% if selected_job.error %}<p class="alert error">{{ selected_job.error }}</p>{% endif %}
+  <pre class="job-output" data-job-output>{{ selected_job.output | join("\n") }}</pre>
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Фоновые операции</h2>
+  {% if status.jobs %}
+    <ul class="plain-list">
+      {% for job in status.jobs %}
+        <li data-job-id="{{ job.id }}">
+          <strong>{{ job.name }}</strong> <code>{{ job.id }}</code>
+          — <span class="badge status-{{ job.status }}" data-job-status>{{ job.status }}</span>
+          <span class="muted">{{ job.created_at }}</span>
+          {% if job.error %}<div class="alert error">{{ job.error }}</div>{% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="muted">Задач пока нет.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Журнал ошибок</h2>
+  {% if errors %}
+    <table class="data-table">
+      <thead><tr><th>Время</th><th>Источник</th><th>Сообщение</th></tr></thead>
+      <tbody>
+        {% for entry in errors %}
+          <tr><td><code>{{ entry.timestamp }}</code></td><td>{{ entry.source }}</td><td>{{ entry.message }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">Журнал ошибок пуст.</p>
+  {% endif %}
+</section>
+{% endblock %}

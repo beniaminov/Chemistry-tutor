@@ -1,0 +1,405 @@
+"""Local RDF/OWL ontology access for terminology linking and query expansion."""
+
+from __future__ import annotations
+
+import hashlib
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+from rdflib import Graph, Literal, Namespace, RDF, RDFS, URIRef
+
+from scripts.text_processing import (
+    STOPWORDS,
+    canonicalize_formulas,
+    lemmatize_token,
+    normalize_term,
+    normalize_yo,
+)
+
+ROOT = Path(__file__).resolve().parents[1]
+ONTOLOGY_PATH = ROOT / "учебники" / "химия2.ttl"
+CHEM = Namespace("http://example.org/chemistry#")
+SKOS = Namespace("http://www.w3.org/2004/02/skos/core#")
+OWL = Namespace("http://www.w3.org/2002/07/owl#")
+DC = Namespace("http://purl.org/dc/elements/1.1/")
+ONTOLOGY_URI = "http://example.org/chemistry"
+_GRAPH_CACHE: dict[tuple[str, int, int], Graph] = {}
+_INDEX_CACHE: dict[tuple[str, int, int], "OntologyIndex"] = {}
+
+
+@dataclass(frozen=True)
+class OntologyEntry:
+    uri: str
+    local_name: str
+    labels: tuple[str, ...]
+    definition: str
+    note: str
+    types: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class OntologyMatch:
+    uri: str
+    label: str
+    matched_alias: str
+    definition: str
+    note: str
+
+
+def _lemma_sequence(text: str) -> tuple[str, ...]:
+    value = canonicalize_formulas(text)
+    value = normalize_yo(value).lower()
+    tokens = re.findall(r"[a-zа-я0-9]+", value)
+    result = []
+    for token in tokens:
+        if token in STOPWORDS:
+            continue
+        if re.search(r"[а-я]", token) and not re.search(r"\d", token):
+            token = lemmatize_token(token)
+        result.append(token)
+    return tuple(result)
+
+
+def _alias_variants(label: str) -> list[str]:
+    variants = [label.strip()]
+    # "Атомная (ковалентная) связь" -> add both "атомная связь" and
+    # "ковалентная связь"; "Биполярный ион (цвиттер-ион)" -> add variants.
+    match = re.match(r"^(.*?)\(([^)]+)\)(.*)$", label)
+    if match:
+        before, inside, after = (part.strip() for part in match.groups())
+        for option in [inside, re.sub(r"\s+", " ", f"{before} {inside} {after}")]:
+            if option:
+                variants.append(option)
+        combined = re.sub(r"\s+", " ", f"{before} {after}").strip()
+        if combined:
+            variants.append(combined)
+    # Split comma-separated synonyms such as "Сера, сера" only when short.
+    if "," in label and len(label) < 80:
+        for part in label.split(","):
+            if part.strip():
+                variants.append(part.strip())
+    return list(dict.fromkeys(v for v in variants if v))
+
+
+class OntologyIndex:
+    def __init__(self, entries: list[OntologyEntry]):
+        self.entries = entries
+        self.by_uri = {entry.uri: entry for entry in entries}
+        self._aliases: list[tuple[tuple[str, ...], str, OntologyEntry]] = []
+        for entry in entries:
+            for label in entry.labels:
+                for variant in _alias_variants(label):
+                    alias = _lemma_sequence(variant)
+                    if alias:
+                        self._aliases.append((alias, variant, entry))
+            # Formula-like local names (H2SO4, CuSO4, ...) are useful aliases.
+            local = entry.local_name
+            if re.search(r"\d", local) or (
+                len(local) <= 3 and local.isupper() and local.isascii()
+            ):
+                alias = _lemma_sequence(local)
+                if alias:
+                    self._aliases.append((alias, local, entry))
+        # Longer, more specific aliases win when matching.
+        self._aliases.sort(key=lambda item: (-len(item[0]), -len(item[1])))
+
+    def match_text(self, text: str, max_matches: int = 12) -> list[OntologyMatch]:
+        tokens = _lemma_sequence(text)
+        if not tokens:
+            return []
+        token_set = set(tokens)
+        matches: list[OntologyMatch] = []
+        seen: set[str] = set()
+        for alias, variant, entry in self._aliases:
+            if entry.uri in seen:
+                continue
+            if len(alias) == 1:
+                found = alias[0] in token_set
+            else:
+                width = len(alias)
+                found = any(
+                    tokens[index : index + width] == alias
+                    for index in range(0, len(tokens) - width + 1)
+                )
+            if not found:
+                continue
+            seen.add(entry.uri)
+            matches.append(
+                OntologyMatch(
+                    uri=entry.uri,
+                    label=entry.labels[0] if entry.labels else entry.local_name,
+                    matched_alias=variant,
+                    definition=entry.definition,
+                    note=entry.note,
+                )
+            )
+            if len(matches) >= max_matches:
+                break
+        return matches
+
+    def link_text(self, text: str, max_uris: int = 12) -> list[str]:
+        return sorted(match.uri for match in self.match_text(text, max_uris))
+
+    def expand_query(self, question: str) -> dict:
+        matches = self.match_text(question, max_matches=5)
+        terms: list[str] = []
+        labels: list[str] = []
+        uris: list[str] = []
+        for match in matches:
+            uris.append(match.uri)
+            labels.append(match.label)
+            terms.extend(_lemma_sequence(match.label))
+            # Add the most informative words from the ontology definition.
+            definition_tokens = _lemma_sequence(match.definition)
+            informative = [
+                token
+                for token in definition_tokens
+                if len(token) >= 4 and not token.isdigit()
+            ]
+            terms.extend(informative[:12])
+        terms = list(dict.fromkeys(terms))
+        return {
+            "uris": uris,
+            "labels": labels,
+            "terms": terms,
+            "matches": matches,
+        }
+
+    def uri_for_label(self, label: str) -> str | None:
+        target = _lemma_sequence(label)
+        for alias, _variant, entry in self._aliases:
+            if alias == target:
+                return entry.uri
+        return None
+
+
+def clear_cache() -> None:
+    _GRAPH_CACHE.clear()
+    _INDEX_CACHE.clear()
+
+
+def _resolve_path(path: str | Path | None) -> Path:
+    return Path(path) if path else ONTOLOGY_PATH
+
+
+def _cache_key(ontology_path: Path) -> tuple[str, int, int]:
+    stat = ontology_path.stat()
+    return (str(ontology_path.resolve()), stat.st_mtime_ns, stat.st_size)
+
+
+def _load_graph(path: str | Path | None = None) -> Graph:
+    ontology_path = _resolve_path(path)
+    if not ontology_path.is_file():
+        raise FileNotFoundError(f"Ontology file not found: {ontology_path}")
+    key = _cache_key(ontology_path)
+    cached = _GRAPH_CACHE.get(key)
+    if cached is not None:
+        return cached
+    graph = Graph().parse(str(ontology_path), format="turtle")
+    # Keep the cache small: an edited ontology gets a new mtime/size key.
+    _GRAPH_CACHE.clear()
+    _INDEX_CACHE.clear()
+    _GRAPH_CACHE[key] = graph
+    return graph
+
+
+def load_ontology(path: str | Path | None = None) -> OntologyIndex:
+    ontology_path = _resolve_path(path)
+    if not ontology_path.is_file():
+        raise FileNotFoundError(f"Ontology file not found: {ontology_path}")
+    key = _cache_key(ontology_path)
+    cached = _INDEX_CACHE.get(key)
+    if cached is not None:
+        return cached
+    graph = _load_graph(ontology_path)
+    entries: list[OntologyEntry] = []
+    subjects = set(graph.subjects(RDFS.label, None))
+    for subject in subjects:
+        uri = str(subject)
+        if not uri.startswith("http"):
+            continue
+        labels = tuple(
+            str(label)
+            for label in graph.objects(subject, RDFS.label)
+            if str(label).strip()
+        )
+        if not labels:
+            continue
+        definition = next(
+            (str(value) for value in graph.objects(subject, SKOS.definition)),
+            "",
+        )
+        note = next(
+            (str(value) for value in graph.objects(subject, SKOS.note)),
+            "",
+        )
+        types = tuple(sorted(str(value) for value in graph.objects(subject, RDF.type)))
+        local_name = uri.rsplit("#", 1)[-1]
+        entries.append(
+            OntologyEntry(
+                uri=uri,
+                local_name=local_name,
+                labels=labels,
+                definition=definition,
+                note=note,
+                types=types,
+            )
+        )
+    entries.sort(key=lambda entry: entry.uri)
+    if not entries:
+        raise RuntimeError(f"Ontology has no labelled resources: {ontology_path}")
+    index = OntologyIndex(entries)
+    _INDEX_CACHE[key] = index
+    return index
+
+
+def ontology_sha256(path: str | Path | None = None) -> str:
+    ontology_path = _resolve_path(path)
+    if not ontology_path.is_file():
+        raise FileNotFoundError(f"Ontology file not found: {ontology_path}")
+    return hashlib.sha256(ontology_path.read_bytes()).hexdigest()
+
+
+def validate_ontology_file(path: str | Path | None = None) -> list[str]:
+    """Validate Turtle syntax and the minimum labelled-resource contract."""
+    ontology_path = _resolve_path(path)
+    if not ontology_path.is_file():
+        return [f"Ontology file not found: {ontology_path}"]
+    try:
+        graph = Graph().parse(str(ontology_path), format="turtle")
+    except Exception as exc:  # rdflib raises several parser exception types
+        return [f"Ontology Turtle parse error: {exc}"]
+    problems: list[str] = []
+    labelled = [
+        subject
+        for subject in set(graph.subjects(RDFS.label, None))
+        if str(subject).startswith("http")
+    ]
+    if not labelled:
+        problems.append("Ontology has no labelled http(s) resources.")
+    for subject in labelled:
+        uri = str(subject)
+        if "#" in uri and not uri.rsplit("#", 1)[-1].strip():
+            problems.append(f"Empty local name in URI: {uri}")
+    return problems
+
+
+def ontology_metadata(path: str | Path | None = None) -> dict:
+    ontology_path = _resolve_path(path)
+    graph = _load_graph(ontology_path)
+    index = load_ontology(ontology_path)
+    ontology_node = URIRef(ONTOLOGY_URI)
+
+    def first_value(predicate) -> str:
+        value = next(iter(graph.objects(ontology_node, predicate)), "")
+        return str(value) if value is not None else ""
+
+    class_count = len(set(graph.subjects(RDF.type, OWL.Class)))
+    property_types = (
+        OWL.ObjectProperty,
+        OWL.DatatypeProperty,
+        OWL.AnnotationProperty,
+    )
+    property_count = len(
+        {
+            subject
+            for prop_type in property_types
+            for subject in graph.subjects(RDF.type, prop_type)
+        }
+    )
+    stat = ontology_path.stat()
+    return {
+        "path": str(ontology_path),
+        "sha256": ontology_sha256(ontology_path),
+        "size": stat.st_size,
+        "modified_at": stat.st_mtime,
+        "entries": len(index.entries),
+        "triples": len(graph),
+        "classes": class_count,
+        "properties": property_count,
+        "title": first_value(DC.title),
+        "source": first_value(DC.source),
+        "comment": first_value(RDFS.comment),
+        "note": first_value(SKOS.note),
+        "problems": validate_ontology_file(ontology_path),
+    }
+
+
+def _term_label(graph: Graph, term) -> str:
+    if isinstance(term, Literal):
+        return str(term)
+    if isinstance(term, URIRef):
+        label = next(iter(graph.objects(term, RDFS.label)), None)
+        if label is not None:
+            return str(label)
+        uri = str(term)
+        if "#" in uri:
+            return uri.rsplit("#", 1)[-1]
+        return uri.rstrip("/").rsplit("/", 1)[-1]
+    return str(term)
+
+
+def entry_details(uri: str, path: str | Path | None = None) -> dict | None:
+    """Return ontology entry data and RDF relations for one URI (rdflib)."""
+    index = load_ontology(path)
+    entry = index.by_uri.get(uri)
+    if entry is None:
+        return None
+    graph = _load_graph(path)
+    subject = URIRef(uri)
+    relations: list[dict] = []
+    seen: set[tuple] = set()
+    for predicate, obj in graph.predicate_objects(subject):
+        key = ("out", str(predicate), str(obj))
+        if key in seen:
+            continue
+        seen.add(key)
+        relations.append(
+            {
+                "direction": "out",
+                "predicate": str(predicate),
+                "predicate_label": _term_label(graph, predicate),
+                "target": str(obj),
+                "target_label": _term_label(graph, obj),
+                "is_uri": isinstance(obj, URIRef),
+            }
+        )
+    for subj, predicate in graph.subject_predicates(subject):
+        key = ("in", str(predicate), str(subj))
+        if key in seen:
+            continue
+        seen.add(key)
+        relations.append(
+            {
+                "direction": "in",
+                "predicate": str(predicate),
+                "predicate_label": _term_label(graph, predicate),
+                "target": str(subj),
+                "target_label": _term_label(graph, subj),
+                "is_uri": isinstance(subj, URIRef),
+            }
+        )
+    relations.sort(
+        key=lambda item: (
+            item["direction"] != "out",
+            item["predicate_label"],
+            item["target_label"],
+        )
+    )
+    return {
+        "uri": entry.uri,
+        "local_name": entry.local_name,
+        "labels": list(entry.labels),
+        "definition": entry.definition,
+        "note": entry.note,
+        "types": list(entry.types),
+        "relations": relations[:120],
+        "relations_total": len(relations),
+    }
+
+
+def validate_ontology_uris(uris: list[str]) -> list[str]:
+    """Return only URIs that actually exist in the local RDF graph."""
+    ontology = load_ontology()
+    return sorted({uri for uri in uris if uri in ontology.by_uri})

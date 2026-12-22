@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Внешняя LLM{% endblock %}
+{% block content %}
+<h1>Внешняя LLM для ответов</h1>
+
+<section class="card">
+  <p>Поиск, индекс Qdrant, BM25, reranker, онтология и wiki остаются локальными. Внешней LLM отправляются только вопрос и не более пяти найденных фрагментов учебника с проверенными цитатами — для формирования итогового ответа. Ответы проверяются по цитатам и страницам учебника; при ошибке или таймауте внешней LLM используется детерминированный ответ из проверенных цитат.</p>
+  <p class="muted">API-ключ хранится только локально в игнорируемом Git файле <code>.local-data/external_llm.json</code> (или задаётся переменными окружения <code>CHEM_EXTERNAL_LLM_*</code>) и никогда не показывается полностью и не пишется в журналы.</p>
+</section>
+
+<section class="card">
+  <h2>Текущая настройка</h2>
+  {% if current.configured %}
+    <p><strong>Внешняя LLM подключена:</strong> {{ current.provider_name }} · <code>{{ current.model }}</code></p>
+    <dl class="meta-list">
+      <dt>API-ключ</dt><dd><code>{{ current.api_key_masked }}</code></dd>
+      <dt>Endpoint</dt><dd><code>{{ current.base_url }}</code></dd>
+      <dt>Таймаут</dt><dd>{{ current.timeout_seconds }} с</dd>
+      <dt>Источник настроек</dt><dd>{{ current.source }}</dd>
+    </dl>
+  {% else %}
+    <p class="alert error">Внешняя LLM не настроена. По умолчанию выбрана <strong>DeepSeek V4.1 Flash 1214 Free</strong> (OpenCode) — укажите API-ключ ниже. Пока ключ не задан, используется локальная Qwen (если установлена) — это медленнее 20 секунд на CPU.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Выбор бесплатной внешней LLM</h2>
+  <form method="post" action="/admin/llm" class="stack-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="model_choice">Модель из списка бесплатных</label>
+    <select id="model_choice" name="model_choice">
+      <option value="">— выберите модель —</option>
+      {% for p in providers %}
+        <optgroup label="{{ p.name }}">
+          {% for m in p.models %}
+            <option value="{{ p.id }}|{{ m.id }}" {% if current.choice == p.id + '|' + m.id %}selected{% endif %}>
+              {{ m.label }}{% if m.default %} — по умолчанию{% endif %}{% if m.recommended %} — рекомендуется{% endif %}
+            </option>
+          {% endfor %}
+        </optgroup>
+      {% endfor %}
+    </select>
+
+    <label for="custom_model">Или своя модель (ID модели, если её нет в списке)</label>
+    <input id="custom_model" name="custom_model" type="text" value="{{ current.custom_model }}" placeholder="например, deepseek/deepseek-chat-v3-0324:free" spellcheck="false">
+    <label for="provider">Провайдер для своей модели</label>
+    <select id="provider" name="provider">
+      {% for p in providers %}
+        <option value="{{ p.id }}" {% if current.provider == p.id %}selected{% endif %}>{{ p.name }}</option>
+      {% endfor %}
+    </select>
+
+    <label for="api_key">API-ключ</label>
+    <input id="api_key" name="api_key" type="password" autocomplete="new-password" value="" placeholder="{% if current.api_key_masked %}сохранён: {{ current.api_key_masked }}; оставьте пустым, чтобы не менять{% else %}вставьте API-ключ провайдера{% endif %}">
+    <label class="checkbox-row">
+      <input type="checkbox" name="clear_key" value="1">
+      Удалить сохранённый API-ключ и отключить внешнюю LLM
+    </label>
+
+    <label for="timeout_seconds">Таймаут ответа внешней LLM, секунд (5–60; по умолчанию 12)</label>
+    <input id="timeout_seconds" name="timeout_seconds" type="number" min="5" max="60" step="1" value="{{ current.timeout_seconds }}">
+
+    <label for="base_url">Свой OpenAI-совместимый endpoint (необязательно)</label>
+    <input id="base_url" name="base_url" type="text" value="{{ current.base_url_override }}" placeholder="{{ current.base_url or 'https://…/v1' }}" spellcheck="false">
+    <p class="muted">Если поле пустое, используется адрес провайдера по умолчанию. Ключ можно также задать через <code>CHEM_EXTERNAL_LLM_PROVIDER</code>, <code>CHEM_EXTERNAL_LLM_MODEL</code>, <code>CHEM_EXTERNAL_LLM_API_KEY</code>, <code>CHEM_EXTERNAL_LLM_BASE_URL</code> или <code>OPENCODE_API_KEY</code> для OpenCode.</p>
+
+    <div class="form-actions">
+      <button type="submit" class="primary-button">Сохранить</button>
+      <button type="submit" formaction="/admin/llm/test" class="secondary-button">Проверить соединение</button>
+    </div>
+    <p class="muted">Проверка соединения использует уже сохранённые настройки. Бесплатные тарифы и доступность моделей меняются: при ошибке «модель не найдена» укажите актуальный ID модели вручную.</p>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Провайдеры с бесплатными моделями</h2>
+  <div class="grid-cards">
+    {% for p in providers %}
+      <article class="card">
+        <h3>{{ p.name }}</h3>
+        <p class="muted">{{ p.free_note }}</p>
+        <ul class="plain-list">
+          {% for m in p.models %}
+            <li><code>{{ m.id }}</code> — {{ m.label }}{% if m.default %} <span class="badge status-verified">по умолчанию</span>{% endif %}{% if m.recommended %} <span class="badge status-verified">рекомендуется</span>{% endif %}{% if m.note %}<br><small class="muted">{{ m.note }}</small>{% endif %}</li>
+          {% endfor %}
+        </ul>
+        <p>
+          <a href="{{ p.signup_url }}" target="_blank" rel="noopener noreferrer">Получить API-ключ</a>
+          · <a href="{{ p.docs_url }}" target="_blank" rel="noopener noreferrer">Документация</a>
+        </p>
+      </article>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

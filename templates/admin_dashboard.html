@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Администрирование{% endblock %}
+{% block content %}
+<h1>Панель администратора</h1>
+<div class="grid-cards">
+  <section class="card">
+    <h2>Источник RAG</h2>
+    {% if status.source.exists %}
+      <p><strong>{{ status.source.name }}</strong></p>
+      <p class="muted">Размер: {{ status.source.size }} байт<br>SHA-256: <code>{{ status.source.sha256[:16] }}…</code><br>Изменён: {{ status.source.modified_at }}</p>
+    {% else %}
+      <p class="alert error">Файл учебника не найден.</p>
+    {% endif %}
+  </section>
+  <section class="card">
+    <h2>Индекс</h2>
+    <p>Коллекция: <code>{{ status.index.collection or "—" }}</code></p>
+    <p>Фрагментов: <strong>{{ status.index.points }}</strong>, с URI онтологии: {{ status.index.ontology_linked }}</p>
+    <p class="muted">Доступность: {{ "да" if status.index.available else "нет" }}{% if status.index.error %} · {{ status.index.error }}{% endif %}</p>
+  </section>
+  <section class="card">
+    <h2>Онтология</h2>
+    <p>Понятий: {{ status.ontology.entries }}, триплетов: {{ status.ontology.triples }}</p>
+    <p class="muted">SHA-256: <code>{{ status.ontology.sha256[:16] }}…</code></p>
+    {% if status.ontology.problems %}<p class="alert error">{{ status.ontology.problems | join("; ") }}</p>{% endif %}
+  </section>
+  <section class="card">
+    <h2>Wiki</h2>
+    <p>Всего: {{ status.wiki.total }}, опубликовано: {{ status.wiki.verified }}, черновиков: {{ status.wiki.draft }}</p>
+    <p>Устаревших ссылок: <strong>{{ status.wiki.stale }}</strong></p>
+  </section>
+</div>
+
+{% if status.stale %}
+<section class="card">
+  <h2>Устаревшие wiki-ссылки</h2>
+  <ul>
+    {% for card_id, issues in status.stale.items() %}
+      <li><a href="/admin/wiki/{{ card_id | urlencode }}">{{ card_id }}</a>: {{ issues | join("; ") }}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Последние фоновые задачи</h2>
+  {% if status.jobs %}
+    <ul class="plain-list">
+      {% for job in status.jobs %}
+        <li><a href="/admin/jobs">{{ job.name }}</a> — <span class="badge status-{{ job.status }}">{{ job.status }}</span> <span class="muted">{{ job.created_at }}</span></li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="muted">Задач пока нет.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Последние ошибки</h2>
+  {% if status.errors %}
+    <ul class="plain-list">
+      {% for entry in status.errors %}
+        <li><code>{{ entry.timestamp }}</code> {{ entry.source }}: {{ entry.message }}</li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="muted">Журнал ошибок пуст.</p>
+  {% endif %}
+</section>
+{% endblock %}

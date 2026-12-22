@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Вход{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Вход для редактора или администратора</h1>
+  <p class="muted">Учётные записи создаются локально командой <code>scripts/auth.py add-user</code>. Пароли хранятся только в виде хешей.</p>
+  <form method="post" action="/login" class="stack-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="username">Логин</label>
+    <input id="username" name="username" type="text" autocomplete="username" required>
+    <label for="password">Пароль</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+    <div class="form-actions">
+      <button type="submit" class="primary-button">Войти</button>
+      <a href="/">Вернуться к чату</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

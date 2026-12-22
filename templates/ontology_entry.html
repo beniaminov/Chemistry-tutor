@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}{{ selected.labels[0] if selected.labels else selected.local_name }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>{{ selected.labels[0] if selected.labels else selected.local_name }}</h1>
+  <p class="muted">Понятие онтологии проекта. <a href="/">К вопросу</a></p>
+  <dl class="meta-list">
+    <dt>URI</dt><dd><code>{{ selected.uri }}</code></dd>
+    {% if selected.labels|length > 1 %}<dt>Метки</dt><dd>{{ selected.labels | join(", ") }}</dd>{% endif %}
+    {% if selected.types %}<dt>Типы</dt><dd>{{ selected.types | join(", ") }}</dd>{% endif %}
+  </dl>
+  {% if selected.definition %}
+    <h2>Определение</h2>
+    <p>{{ selected.definition }}</p>
+  {% endif %}
+  {% if selected.note %}<p class="muted">{{ selected.note }}</p>{% endif %}
+  <h2>Связи ({{ selected.relations_total }})</h2>
+  {% if selected.relations %}
+    <ul class="plain-list">
+      {% for rel in selected.relations %}
+        <li>
+          {% if rel.direction == "out" %}
+            {{ rel.predicate_label }} →
+            {% if rel.url %}<a href="{{ rel.url }}">{{ rel.target_label }}</a>{% else %}<strong>{{ rel.target_label }}</strong>{% endif %}
+          {% else %}
+            {% if rel.url %}<a href="{{ rel.url }}">{{ rel.target_label }}</a>{% else %}<strong>{{ rel.target_label }}</strong>{% endif %}
+            → {{ rel.predicate_label }}
+          {% endif %}
+          {% if rel.is_uri %}
+            <small class="muted">
+              {% if rel.url %}<a href="{{ rel.url }}">{{ rel.target }}</a>{% else %}{{ rel.target }}{% endif %}
+            </small>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="muted">Связей не найдено.</p>
+  {% endif %}
+</section>
+{% endblock %}

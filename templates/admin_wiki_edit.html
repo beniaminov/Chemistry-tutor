@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}Wiki: {{ card.id }}{% endblock %}
+{% block content %}
+<p><a href="/admin/wiki">← К списку карточек</a></p>
+<h1>Wiki-карточка: {{ card.title }} <span class="badge status-{{ card.status }}">{{ card.status }}</span></h1>
+
+{% if stale %}
+  <div class="alert error">
+    <strong>Обнаружены устаревшие ссылки/происхождение:</strong>
+    <ul>{% for issue in stale %}<li>{{ issue }}</li>{% endfor %}</ul>
+    {% if card.status == "verified" %}
+      <form method="post" action="/admin/wiki/{{ card.id | urlencode }}/recheck" class="inline-block">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit">Подтвердить цитату и обновить снимок</button>
+      </form>
+    {% endif %}
+  </div>
+{% endif %}
+
+<section class="card">
+  <h2>Редактирование</h2>
+  <p class="muted">Изменение содержимого проверенной карточки автоматически возвращает её в черновик и требует повторной публикации. Все изменения записываются в аудит.</p>
+  <form method="post" action="/admin/wiki/{{ card.id | urlencode }}" class="grid-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="title">Название *</label>
+    <input id="title" name="title" type="text" value="{{ card.title }}" required>
+    <label for="topic">Тема</label>
+    <input id="topic" name="topic" type="text" value="{{ card.topic or '' }}">
+    <label for="aliases">Синонимы (через запятую или с новой строки)</label>
+    <textarea id="aliases" name="aliases" rows="3">{{ aliases_text }}</textarea>
+    <label for="definition">Определение *</label>
+    <textarea id="definition" name="definition" rows="4" required>{{ card.definition }}</textarea>
+    <label for="quote">Цитата из учебника * (должна быть дословной подстрокой текста на указанных страницах)</label>
+    <textarea id="quote" name="quote" rows="4" required>{{ card.quote }}</textarea>
+    <label for="source_pages">Страницы * (через запятую)</label>
+    <input id="source_pages" name="source_pages" type="text" value="{{ pages_text }}" required>
+    <label for="ontology_uris">URI онтологии (по одному на строку)</label>
+    <textarea id="ontology_uris" name="ontology_uris" rows="4" list="ontology-list">{{ uris_text }}</textarea>
+    <datalist id="ontology-list">
+      {% for entry in ontology_entries %}
+        <option value="{{ entry.uri }}">{{ entry.labels[0] if entry.labels else entry.local_name }}</option>
+      {% endfor %}
+    </datalist>
+    <label for="examples">Примеры (по одному на строку)</label>
+    <textarea id="examples" name="examples" rows="3">{{ examples_text }}</textarea>
+    <label for="relations_json">Связи с онтологией/wiki (JSON-массив)</label>
+    <textarea id="relations_json" name="relations_json" rows="5" class="mono">{{ relations_json }}</textarea>
+    <p class="muted">Формат связи: <code>{"predicate": "…", "target": "URI или id", "target_type": "ontology" или "wiki"}</code>.</p>
+    <label for="notes">Заметки редактора</label>
+    <textarea id="notes" name="notes" rows="3">{{ card.notes or '' }}</textarea>
+    <div class="form-actions">
+      <button type="submit" class="primary-button">Сохранить изменения</button>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Публикация и проверка</h2>
+  <div class="button-row">
+    {% if card.status != "verified" %}
+      <form method="post" action="/admin/wiki/{{ card.id | urlencode }}/verify">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="primary-button">Проверить и опубликовать</button>
+      </form>
+    {% else %}
+      <form method="post" action="/admin/wiki/{{ card.id | urlencode }}/unpublish">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label for="reason">Причина снятия с публикации</label>
+        <input id="reason" name="reason" type="text" placeholder="Например: требуется сверка цитаты">
+        <button type="submit">Снять с публикации</button>
+      </form>
+    {% endif %}
+  </div>
+  {% if card.verified_by %}
+    <p class="muted">Проверено: {{ card.verified_by }}, {{ card.verified_at }}.</p>
+  {% endif %}
+  {% if card.provenance %}
+    <h3>Снимок происхождения</h3>
+    <dl class="meta-list">
+      <dt>Источник PDF SHA-256</dt><dd><code>{{ card.provenance.source_pdf_sha256 }}</code></dd>
+      <dt>Онтология SHA-256</dt><dd><code>{{ card.provenance.ontology_sha256 }}</code></dd>
+      <dt>Коллекция</dt><dd><code>{{ card.provenance.collection }}</code></dd>
+      <dt>Index signature</dt><dd><code>{{ card.provenance.index_signature }}</code></dd>
+      <dt>Хеш цитаты</dt><dd><code>{{ card.provenance.quote_sha256 }}</code></dd>
+      <dt>Зафиксировано</dt><dd>{{ card.provenance.captured_at }} ({{ card.provenance.captured_by }})</dd>
+    </dl>
+  {% endif %}
+  {% if card.ontology_links %}
+    <h3>Происхождение связей с онтологией</h3>
+    <table class="data-table">
+      <thead><tr><th>URI</th><th>Метка</th><th>Файл</th><th>SHA-256</th><th>Кто/когда</th></tr></thead>
+      <tbody>
+        {% for link in card.ontology_links %}
+          <tr>
+            <td><code>{{ link.uri }}</code></td>
+            <td>{{ link.label }}</td>
+            <td>{{ link.ontology_file }}</td>
+            <td><code>{{ link.ontology_sha256[:12] }}…</code></td>
+            <td>{{ link.linked_by }}, {{ link.linked_at }}{% if link.rechecked_by %} · перепроверено {{ link.rechecked_by }}, {{ link.rechecked_at }}{% endif %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>История карточки</h2>
+  {% if audit_entries %}
+    <ul class="plain-list">
+      {% for entry in audit_entries | reverse %}
+        <li><code>{{ entry.timestamp }}</code> <strong>{{ entry.action }}</strong> — {{ entry.actor }}
+          {% if entry.details.changed_fields %}<span class="muted">({{ entry.details.changed_fields | join(", ") }})</span>{% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="muted">Записей аудита пока нет.</p>
+  {% endif %}
+</section>
+{% endblock %}

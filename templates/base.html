@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Репетитор по химии{% endblock %} — Репетитор по химии</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Перейти к содержанию</a>
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="brand" href="/">Репетитор по химии</a>
+      <nav aria-label="Основная навигация" class="main-nav">
+        <a href="/" {% if active == 'chat' %}aria-current="page"{% endif %}>Чат</a>
+        {% if is_editor %}
+          <a href="/admin" {% if active == 'admin' %}aria-current="page"{% endif %}>Панель</a>
+          <a href="/admin/wiki" {% if active == 'wiki' %}aria-current="page"{% endif %}>Wiki</a>
+          <a href="/admin/jobs" {% if active == 'jobs' %}aria-current="page"{% endif %}>Задачи</a>
+          <a href="/admin/audit" {% if active == 'audit' %}aria-current="page"{% endif %}>Аудит</a>
+        {% endif %}
+        {% if is_admin %}
+          <a href="/admin/materials" {% if active == 'materials' %}aria-current="page"{% endif %}>Материалы</a>
+          <a href="/admin/ontology" {% if active == 'ontology' %}aria-current="page"{% endif %}>Онтология</a>
+          <a href="/admin/llm" {% if active == 'llm' %}aria-current="page"{% endif %}>LLM</a>
+        {% endif %}
+        {% if is_authenticated %}
+          <span class="user-badge">{{ user.display_name }} · {{ user.role }}</span>
+          <form method="post" action="/logout" class="inline-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="link-button">Выйти</button>
+          </form>
+        {% else %}
+          <a href="/login" {% if active == 'login' %}aria-current="page"{% endif %}>Вход для редактора</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+  <main id="main" class="wrap">
+    {% if notice %}<div class="alert success" role="status">{{ notice }}</div>{% endif %}
+    {% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="wrap site-footer">
+    <p>Локальный RAG-репетитор по химии. Ответы опираются на учебник; проверяйте ссылки на страницы.</p>
+  </footer>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

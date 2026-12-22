@@ -323,7 +323,7 @@
       "type": "formula",
       "question": "Какая химическая формула у оксида фосфора(V)?",
       "expected_pages": [69],
-      "evidence_terms": ["оксид фосфора(V)", "P20"],
+      "evidence_terms": ["оксид фосфора", "P2O5"],
       "required_terms": ["P2O5|P20[5;]|Р2О5"],
       "answerable": true,
       "retrieval_scored": true,
@@ -349,13 +349,13 @@
       "type": "stoichiometry",
       "question": "Запишите уравнение горения фосфора в кислороде с коэффициентами.",
       "expected_pages": [51],
-      "evidence_terms": ["АР + 502 = 2P205", "2P205"],
+      "evidence_terms": ["коэффициент 4", "знак равенства"],
       "required_terms": ["4P|АР", "5O2|502", "2P2O5|2P205"],
       "answerable": true,
       "retrieval_scored": true,
       "expected_behavior": "answer",
       "ontology_uri": null,
-      "notes": "§10, закон сохранения массы."
+      "notes": "§10, закон сохранения массы. Ограничение OCR: строка уравнения 4P + 5O2 = 2P2O5 не распознана Tesseract на стр. 51, поэтому formula_hit для этого вопроса ожидаемо отрицательный."
     },
     {
       "id": "s28",

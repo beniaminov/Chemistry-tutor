@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Учебник, страница {{ page }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Учебник, страница {{ page }}</h1>
+  <p class="muted">Показана страница {{ page }} из {{ page_count }} PDF-файла учебника.</p>
+  <nav class="page-nav" aria-label="Навигация по страницам учебника">
+    {% if page > 1 %}<a href="/textbook/page/{{ page - 1 }}">← Предыдущая страница</a>{% endif %}
+    <a href="/">К вопросу</a>
+    {% if page < page_count %}<a href="/textbook/page/{{ page + 1 }}">Следующая страница →</a>{% endif %}
+  </nav>
+  <figure class="textbook-page">
+    <img src="/textbook/page/{{ page }}.png" alt="Страница {{ page }} учебника по химии" loading="lazy">
+  </figure>
+</section>
+{% endblock %}

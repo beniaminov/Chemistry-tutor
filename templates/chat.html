@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Чат{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1>Вопрос по химии</h1>
+  <p class="lead">Задайте вопрос по школьному курсу химии. Система ищет ответ только в разрешённом учебнике и указывает страницы-источники. Если подтверждений недостаточно, она честно сообщит об этом.</p>
+</section>
+
+<form id="chat-form" class="card chat-form" method="post" action="/api/ask" data-csrf="{{ csrf_token }}" novalidate>
+  <label for="question">Ваш вопрос</label>
+  <textarea id="question" name="question" rows="4" maxlength="4000" required placeholder="Например: Что такое атом?"></textarea>
+  <div class="form-actions">
+    <button type="submit" class="primary-button" id="ask-button">Получить ответ</button>
+    <span id="chat-status" class="status-text" role="status" aria-live="polite"></span>
+  </div>
+</form>
+
+<section id="answer-panel" class="card answer-panel" hidden aria-live="polite">
+  <h2 id="answer-heading">Ответ</h2>
+  <p id="answer-meta" class="muted"></p>
+  <div id="answer-definition-block" hidden>
+    <h3>Определение</h3>
+    <p id="answer-definition"></p>
+  </div>
+  <div id="answer-text-block" hidden>
+    <h3>Ответ</h3>
+    <p id="answer-text" class="answer-text"></p>
+  </div>
+  <div id="answer-explanation-block" hidden>
+    <h3>Пояснение</h3>
+    <p id="answer-explanation"></p>
+  </div>
+  <div id="answer-quotes-block" hidden>
+    <h3>Цитаты из учебника</h3>
+    <ul id="answer-quotes" class="quote-list"></ul>
+  </div>
+  <div id="answer-sources-block" hidden>
+    <h3>Источники</h3>
+    <ul id="answer-sources" class="source-list"></ul>
+  </div>
+  <div id="answer-ontology-block" hidden>
+    <h3>Связанные понятия онтологии</h3>
+    <ul id="answer-ontology" class="uri-list"></ul>
+  </div>
+</section>
+
+<noscript>
+  <p class="alert error">Для отправки вопроса нужен JavaScript. Его можно включить в браузере.</p>
+</noscript>
+{% endblock %}

@@ -20,14 +20,15 @@ sys.path.insert(0, str(ROOT))
 import scripts.local_rag as rag  # noqa: E402
 
 
-MODES = ("dense", "bm25", "hybrid", "hybrid_weighted")
+MODES = ("dense", "bm25", "hybrid", "hybrid_1to1", "hybrid_rerank")
+PRODUCTION_MODE = "hybrid_rerank"
 MODE_LABELS = {
     "dense": "dense (E5)",
     "bm25": "BM25",
-    "hybrid": "hybrid RRF 1:1",
-    "hybrid_weighted": "hybrid RRF dense×4 (опыт)",
+    "hybrid": "hybrid RRF dense×4 (без reranker)",
+    "hybrid_1to1": "hybrid RRF 1:1 (diagnostic)",
+    "hybrid_rerank": "hybrid RRF dense×4 + локальный reranker (production)",
 }
-WEIGHTED_DENSE = 4.0
 FORMULA_TYPES = {"formula", "stoichiometry", "typo"}
 DEFAULT_QUESTIONS = ROOT / "tests" / "data" / "rag_control_questions.json"
 DEFAULT_REPORT = ROOT / "docs" / "Результаты-сравнения-поиска.md"
@@ -36,6 +37,17 @@ DEFAULT_BASELINE = ROOT / "tests" / "data" / "retrieval_baseline.json"
 
 def file_sha256(path: Path) -> str:
     return rag.content_hash(path)
+
+
+def display_path(path: Path) -> str:
+    try:
+        return path.resolve().relative_to(ROOT).as_posix()
+    except ValueError:
+        return path.resolve().as_posix()
+
+
+def safe_div(numerator: float, denominator: float) -> float:
+    return numerator / denominator if denominator else 0.0
 
 
 def load_questions(path: Path) -> dict:
@@ -88,6 +100,17 @@ def first_relevant_rank(
     return None
 
 
+def first_relevant_chunk_rank(
+    ranking: list[dict],
+    expected_chunk_ids: set[str],
+    limit: int,
+) -> int | None:
+    for rank, payload in enumerate(ranking[:limit], start=1):
+        if payload["chunk_id"] in expected_chunk_ids:
+            return rank
+    return None
+
+
 def formula_hit(question: dict, ranking: list[dict]) -> tuple[bool, bool]:
     expected_pages = set(question["expected_pages"])
     patterns = question["required_terms"]
@@ -115,6 +138,7 @@ def evaluate(
     dataset: dict,
     payloads: list[dict],
     rankings: dict[str, dict[str, list[dict]]],
+    expected_chunks: dict[str, list[str]],
 ) -> dict:
     scored = [
         question
@@ -135,23 +159,52 @@ def evaluate(
     for mode in MODES:
         hits = 0
         reciprocal_ranks = 0.0
-        type_stats = defaultdict(lambda: {"count": 0, "hits": 0, "rr": 0.0})
+        chunk_hits = 0
+        chunk_reciprocal_ranks = 0.0
+        type_stats = defaultdict(
+            lambda: {
+                "count": 0,
+                "hits": 0,
+                "rr": 0.0,
+                "chunk_hits": 0,
+                "chunk_rr": 0.0,
+            }
+        )
         mode_failures = []
         for question in scored:
             ranking = rankings[question["id"]][mode]
             expected_pages = set(question["expected_pages"])
+            expected_ids = set(expected_chunks.get(question["id"], []))
             rank5 = first_relevant_rank(ranking, expected_pages, 5)
             rank10 = first_relevant_rank(ranking, expected_pages, 10)
+            chunk_rank5 = (
+                first_relevant_chunk_rank(ranking, expected_ids, 5)
+                if expected_ids
+                else None
+            )
+            chunk_rank10 = (
+                first_relevant_chunk_rank(ranking, expected_ids, 10)
+                if expected_ids
+                else None
+            )
             if rank5 is not None:
                 hits += 1
             if rank10 is not None:
                 reciprocal_ranks += 1 / rank10
+            if chunk_rank5 is not None:
+                chunk_hits += 1
+            if chunk_rank10 is not None:
+                chunk_reciprocal_ranks += 1 / chunk_rank10
             stats = type_stats[question["type"]]
             stats["count"] += 1
             if rank5 is not None:
                 stats["hits"] += 1
             if rank10 is not None:
                 stats["rr"] += 1 / rank10
+            if chunk_rank5 is not None:
+                stats["chunk_hits"] += 1
+            if chunk_rank10 is not None:
+                stats["chunk_rr"] += 1 / chunk_rank10
             if rank5 is None:
                 mode_failures.append(
                     {
@@ -167,18 +220,24 @@ def evaluate(
         total = len(scored)
         overall[mode] = {
             "questions": total,
-            "hit_rate_at_5": hits / total,
-            "mrr_at_10": reciprocal_ranks / total,
+            "hit_rate_at_5": safe_div(hits, total),
+            "mrr_at_10": safe_div(reciprocal_ranks, total),
+            "chunk_hit_rate_at_5": safe_div(chunk_hits, total),
+            "chunk_mrr_at_10": safe_div(chunk_reciprocal_ranks, total),
         }
         per_type[mode] = {
             question_type: {
                 "count": stats["count"],
-                "hit_rate_at_5": stats["hits"] / stats["count"],
-                "mrr_at_10": stats["rr"] / stats["count"],
+                "hit_rate_at_5": safe_div(stats["hits"], stats["count"]),
+                "mrr_at_10": safe_div(stats["rr"], stats["count"]),
+                "chunk_hit_rate_at_5": safe_div(
+                    stats["chunk_hits"], stats["count"]
+                ),
+                "chunk_mrr_at_10": safe_div(stats["chunk_rr"], stats["count"]),
             }
             for question_type, stats in sorted(type_stats.items())
         }
-        if mode == "hybrid":
+        if mode == PRODUCTION_MODE:
             failures = mode_failures
 
     formula = {}
@@ -192,15 +251,15 @@ def evaluate(
         total = len(formula_questions)
         formula[mode] = {
             "questions": total,
-            "formula_hit_at_5": hits5 / total,
-            "formula_top1": hits1 / total,
+            "formula_hit_at_5": safe_div(hits5, total),
+            "formula_top1": safe_div(hits1, total),
         }
 
     controls = []
     for question in dataset["questions"]:
         if question["retrieval_scored"]:
             continue
-        ranking = rankings[question["id"]]["hybrid"]
+        ranking = rankings[question["id"]][PRODUCTION_MODE]
         controls.append(
             {
                 "id": question["id"],
@@ -208,7 +267,11 @@ def evaluate(
                 "question": question["question"],
                 "expected_behavior": question["expected_behavior"],
                 "top1_page": ranking[0]["page"] if ranking else None,
-                "top1_score": ranking[0].get("score") if ranking else None,
+                "top1_score": (
+                    ranking[0].get("rerank_score", ranking[0].get("score"))
+                    if ranking
+                    else None
+                ),
                 "top3_pages": [item["page"] for item in ranking[:3]],
             }
         )
@@ -233,41 +296,54 @@ def build_report(
     results: dict,
     baseline: dict,
     dataset_path: Path,
+    baseline_path: Path,
     dataset_sha: str,
     source_sha: str,
     point_count: int,
+    active_collection: str,
     elapsed: float,
 ) -> str:
     lines = [
-        "# Сравнение поиска на контрольном наборе (этап 0)",
+        "# Сравнение поиска на контрольном наборе",
         "",
         f"Дата прогона: {baseline['created']}.",
         "",
         "## Конфигурация",
         "",
-        f"- Набор: `{dataset_path.relative_to(ROOT)}` (SHA-256 `{dataset_sha[:16]}…`, "
+        f"- Набор: `{display_path(dataset_path)}` (SHA-256 `{dataset_sha[:16]}…`, "
         f"{len(dataset['questions'])} вопросов, из них {results['scored_questions']} "
         "оцениваются по retrieval).",
-        f"- Источник: `{rag.SOURCE_PDF.relative_to(ROOT)}` "
+        f"- Источник: `{rag.SOURCE_PDF.relative_to(ROOT).as_posix()}` "
         f"(SHA-256 `{source_sha[:16]}…`).",
-        f"- Коллекция Qdrant: `{rag.COLLECTION}`, точек: {point_count}.",
+        f"- Коллекция Qdrant: `{active_collection}`, точек: {point_count}, "
+        f"схема payload v{rag.INDEX_SCHEMA_VERSION}.",
         f"- Embeddings: `{rag.EMBEDDING_MODEL}` rev. `{rag.EMBEDDING_REVISION[:12]}`, "
         f"{rag.EMBEDDING_SIZE} измерений, cosine.",
-        f"- Поиск: dense top-30, BM25 top-30, RRF (k={rag.RRF_K}); метрики "
-        "HitRate@5 и MRR@10 считаются по странице PDF.",
+        f"- Поиск: dense top-{rag.CANDIDATE_LIMIT}, BM25 top-{rag.CANDIDATE_LIMIT}, "
+        f"RRF (k={rag.RRF_K}, dense={rag.RRF_DENSE_WEIGHT:g}, "
+        f"bm25={rag.RRF_BM25_WEIGHT:g}), reranker top-{rag.RERANK_CANDIDATES} "
+        f"(`{rag.RERANKER_MODEL}` rev. `{rag.RERANKER_REVISION[:12]}`); "
+        "основные метрики считаются по странице PDF и дополнительно по chunk ID.",
+        f"- Чанкинг: схема v{rag.INDEX_SCHEMA_VERSION}, chunker v{rag.CHUNKER_VERSION}, "
+        f"нормализация v{rag.NORMALIZATION_VERSION}, OCR {rag.OCR_DPI} DPI "
+        f"({rag.OCR_LANGUAGES}, psm {rag.OCR_PSM}).",
         f"- Время прогона: {elapsed:.1f} с.",
         "",
         "## Итоговые метрики",
         "",
-        "| Метод | HitRate@5 | MRR@10 | Формулы: hit@5 | Формулы: top-1 |",
-        "|---|---:|---:|---:|---:|",
+        "| Метод | HitRate@5 (page) | MRR@10 (page) | HitRate@5 (chunk) | "
+        "MRR@10 (chunk) | Формулы: hit@5 | Формулы: top-1 |",
+        "|---|---:|---:|---:|---:|---:|---:|",
     ]
     for mode in MODES:
         overall = results["overall"][mode]
         formula = results["formula"][mode]
         lines.append(
             f"| {MODE_LABELS[mode]} | {pct(overall['hit_rate_at_5'])} | "
-            f"{overall['mrr_at_10']:.3f} | {pct(formula['formula_hit_at_5'])} | "
+            f"{overall['mrr_at_10']:.3f} | "
+            f"{pct(overall['chunk_hit_rate_at_5'])} | "
+            f"{overall['chunk_mrr_at_10']:.3f} | "
+            f"{pct(formula['formula_hit_at_5'])} | "
             f"{pct(formula['formula_top1'])} |"
         )
 
@@ -279,23 +355,27 @@ def build_report(
             "Для зачёта формулы в top-5 нужен фрагмент с ожидаемой страницы, "
             "содержащий все regex-группы из набора.",
             "",
-            "Строка `hybrid RRF dense×4` — диагностический опыт: вес dense-списка "
-            "увеличен в 4 раза, чтобы показать вклад слабого BM25 в 1:1-фьюжн. "
-            "Продакшн-путь пока использует 1:1; выбор веса — решение этапа 1.",
+            f"Продакшн-путь `retrieve()` использует hybrid RRF dense×{rag.RRF_DENSE_WEIGHT:g} "
+            f"(BM25×{rag.RRF_BM25_WEIGHT:g}, k={rag.RRF_K}) и локальный "
+            f"cross-encoder reranker по top-{rag.RERANK_CANDIDATES}. Строка 1:1 оставлена "
+            "как диагностическое сравнение.",
             "",
-            "## Разбивка по типам (hybrid)",
+            "## Разбивка по типам (production: hybrid + reranker)",
             "",
-            "| Тип | Вопросов | HitRate@5 | MRR@10 |",
-            "|---|---:|---:|---:|",
+            "| Тип | Вопросов | HitRate@5 (page) | MRR@10 (page) | "
+            "HitRate@5 (chunk) | MRR@10 (chunk) |",
+            "|---|---:|---:|---:|---:|---:|",
         ]
     )
-    for question_type, stats in results["per_type"]["hybrid"].items():
+    for question_type, stats in results["per_type"][PRODUCTION_MODE].items():
         lines.append(
             f"| {question_type} | {stats['count']} | "
-            f"{pct(stats['hit_rate_at_5'])} | {stats['mrr_at_10']:.3f} |"
+            f"{pct(stats['hit_rate_at_5'])} | {stats['mrr_at_10']:.3f} | "
+            f"{pct(stats['chunk_hit_rate_at_5'])} | "
+            f"{stats['chunk_mrr_at_10']:.3f} |"
         )
 
-    lines.extend(["", "## Промахи hybrid в top-5", ""])
+    lines.extend(["", "## Промахи production (hybrid + reranker) в top-5", ""])
     if results["failures"]:
         lines.extend(
             [
@@ -337,16 +417,18 @@ def build_report(
             "",
             "## Baseline и ограничения",
             "",
-            f"- Baseline сохранён в `{DEFAULT_BASELINE.relative_to(ROOT)}`.",
-            "- Оценка page-level: попадание любого фрагмента с ожидаемой страницы "
-            "считается релевантным. Chunk ID разрешаются по `evidence_terms` и "
-            "используются только для проверки, что опора существует в корпусе.",
+            f"- Baseline сохранён в `{display_path(baseline_path)}`.",
+            "- Основные метрики page-level: попадание любого фрагмента с ожидаемой "
+            "страницы считается релевантным. Дополнительные chunk-level метрики "
+            "проверяют попадание chunk ID, разрешённых по `evidence_terms`.",
             "- Формулы проверяются regex-вариантами с учётом типичных ошибок OCR; "
             "это не заменяет ручную сверку по изображению страницы.",
             "- Набор проверяет retrieval, а не качество ответа Qwen. Отказы, "
-            "цитирование и устойчивость к инъекциям оцениваются на этапе 3.",
-            "- Онтологические URI в payload пока пусты, поэтому вопросы типа "
-            "`ontology` проверяют только текстовую опору; связь с RDF — этап 4.",
+            "цитирование и устойчивость к инъекциям оцениваются отдельным "
+            "скриптом `scripts/eval_answers.py`.",
+            "- Онтологические URI записываются в payload только после реального "
+            "сопоставления с RDF-графом `учебники/химия2.ttl`; вопросы типа "
+            "`ontology` проверяют текстовую опору и наличие URI.",
             "- Контрольный набор составлен по OCR-тексту и сверен с оглавлением "
             "и выборочными страницами PDF; перед изменением PDF его нужно "
             "перепроверить.",
@@ -368,15 +450,74 @@ def build_report(
     return "\n".join(lines) + "\n"
 
 
-def compare_with_baseline(results: dict, baseline: dict) -> list[str]:
+def compare_with_baseline(
+    results: dict,
+    baseline: dict,
+    dataset_sha: str,
+    source_sha: str,
+) -> list[str]:
     problems = []
+    question_set = baseline.get("question_set", {})
+    if question_set.get("sha256") != dataset_sha:
+        problems.append(
+            "question_set.sha256: контрольный набор изменился относительно baseline"
+        )
+    source = baseline.get("source", {})
+    if source.get("sha256") != source_sha:
+        problems.append(
+            "source.sha256: исходный PDF изменился относительно baseline"
+        )
+    previous_index = baseline.get("index", {})
+    expected_index = {
+        "embedding_model": rag.EMBEDDING_MODEL,
+        "embedding_revision": rag.EMBEDDING_REVISION,
+        "embedding_dimension": rag.EMBEDDING_SIZE,
+        "rrf_k": rag.RRF_K,
+        "index_schema_version": rag.INDEX_SCHEMA_VERSION,
+        "rrf_dense_weight": rag.RRF_DENSE_WEIGHT,
+        "rrf_bm25_weight": rag.RRF_BM25_WEIGHT,
+        "candidate_limit": rag.CANDIDATE_LIMIT,
+        "reranker_model": rag.RERANKER_MODEL,
+        "reranker_revision": rag.RERANKER_REVISION,
+        "rerank_candidates": rag.RERANK_CANDIDATES,
+        "ocr_dpi": rag.OCR_DPI,
+        "chunker_version": rag.CHUNKER_VERSION,
+        "normalization_version": rag.NORMALIZATION_VERSION,
+    }
+    for key, expected_value in expected_index.items():
+        if previous_index.get(key) != expected_value:
+            problems.append(
+                f"index.{key}: baseline={previous_index.get(key)!r}, "
+                f"current={expected_value!r}"
+            )
     previous_overall = baseline.get("metrics", {}).get("overall", {})
     for mode in MODES:
         if mode not in previous_overall:
             continue
-        for metric in ("hit_rate_at_5", "mrr_at_10"):
+        for metric in (
+            "hit_rate_at_5",
+            "mrr_at_10",
+            "chunk_hit_rate_at_5",
+            "chunk_mrr_at_10",
+        ):
+            if metric not in previous_overall[mode]:
+                continue
             current = results["overall"][mode][metric]
             previous = previous_overall[mode][metric]
+            if current < previous - 0.05:
+                problems.append(
+                    f"{mode}.{metric}: {previous:.3f} -> {current:.3f} "
+                    "(падение больше 0.05)"
+                )
+    previous_formula = baseline.get("metrics", {}).get("formula", {})
+    for mode in MODES:
+        if mode not in previous_formula:
+            continue
+        for metric in ("formula_hit_at_5", "formula_top1"):
+            if metric not in previous_formula[mode]:
+                continue
+            current = results["formula"][mode][metric]
+            previous = previous_formula[mode][metric]
             if current < previous - 0.05:
                 problems.append(
                     f"{mode}.{metric}: {previous:.3f} -> {current:.3f} "
@@ -405,18 +546,19 @@ def main() -> None:
     args = parser.parse_args()
 
     dataset_path = args.questions.resolve()
+    baseline_path = args.baseline.resolve()
     dataset = load_questions(dataset_path)
     dataset_sha = file_sha256(dataset_path)
     source_sha = file_sha256(rag.SOURCE_PDF)
+    query_signature = rag.build_query_signature(source_sha)
 
     client = rag.QdrantClient(path=str(rag.QDRANT_PATH))
     try:
-        if not client.collection_exists(rag.COLLECTION):
-            raise RuntimeError("Local Qdrant collection is missing; run index first.")
-        payloads = rag.all_payloads(client)
-        if not payloads:
-            raise RuntimeError("The local Qdrant collection is empty.")
-        point_count = client.count(rag.COLLECTION, exact=True).count
+        active_collection = rag.resolve_active_collection(client)
+        payloads = rag.load_validated_payloads(
+            client, active_collection, source_sha
+        )
+        point_count = client.count(active_collection, exact=True).count
 
         expected_chunks = {}
         for question in dataset["questions"]:
@@ -426,35 +568,72 @@ def main() -> None:
 
         model = rag.load_embeddings()
         model.max_seq_length = 512
+        ontology = rag.load_ontology()
+        lexical_index = rag.build_lexical_index(payloads)
+        reranker = rag.load_reranker()
         started = time.perf_counter()
         rankings = {}
         for question in dataset["questions"]:
-            dense = rag.dense_candidates(
-                client, question["question"], model, payloads
+            query_info = rag.prepare_query(
+                question["question"], lexical_index, ontology
             )
-            lexical_order = rag.bm25_candidates(question["question"], payloads)
+            dense = rag.dense_candidates(
+                client,
+                question["question"],
+                model,
+                payloads,
+                collection_name=active_collection,
+                query_text=query_info["dense_query"],
+            )
+            lexical_order = rag.bm25_candidates(
+                question["question"],
+                payloads,
+                lexical_index=lexical_index,
+                query_info=query_info,
+                ontology=ontology,
+            )
+            hybrid = rag.fuse_rrf(
+                dense,
+                payloads,
+                lexical_order,
+                dense_weight=rag.RRF_DENSE_WEIGHT,
+                bm25_weight=rag.RRF_BM25_WEIGHT,
+                ontology_uris=query_info["ontology_uris"],
+            )
+            hybrid_1to1 = rag.fuse_rrf(
+                dense,
+                payloads,
+                lexical_order,
+                dense_weight=1.0,
+                bm25_weight=1.0,
+                ontology_uris=query_info["ontology_uris"],
+            )
+            hybrid_rerank = rag.rerank_candidates(
+                query_info["rerank_query"],
+                hybrid[: rag.RERANK_CANDIDATES],
+                reranker,
+            )
             rankings[question["id"]] = {
                 "dense": [point.payload for point in dense],
                 "bm25": [dict(payloads[index]) for index in lexical_order],
-                "hybrid": rag.fuse_rrf(dense, payloads, lexical_order),
-                "hybrid_weighted": rag.fuse_rrf(
-                    dense,
-                    payloads,
-                    lexical_order,
-                    dense_weight=WEIGHTED_DENSE,
-                ),
+                "hybrid": hybrid,
+                "hybrid_1to1": hybrid_1to1,
+                "hybrid_rerank": hybrid_rerank,
             }
         elapsed = time.perf_counter() - started
+        del reranker
+        rag.release_reranker()
+        del model
     finally:
         client.close()
 
-    results = evaluate(dataset, payloads, rankings)
+    results = evaluate(dataset, payloads, rankings, expected_chunks)
     created = date.today().isoformat()
     baseline = {
-        "schema_version": 1,
+        "schema_version": 3,
         "created": created,
         "question_set": {
-            "path": dataset_path.relative_to(ROOT).as_posix(),
+            "path": display_path(dataset_path),
             "sha256": dataset_sha,
             "count": len(dataset["questions"]),
             "scored": results["scored_questions"],
@@ -469,14 +648,26 @@ def main() -> None:
             "document_id": rag.DOC_ID,
         },
         "index": {
-            "collection": rag.COLLECTION,
+            "collection": active_collection,
+            "collection_alias": rag.COLLECTION,
             "points": point_count,
             "embedding_model": rag.EMBEDDING_MODEL,
             "embedding_revision": rag.EMBEDDING_REVISION,
             "embedding_dimension": rag.EMBEDDING_SIZE,
             "distance": "Cosine",
+            "index_schema_version": rag.INDEX_SCHEMA_VERSION,
+            "query_signature": query_signature,
             "rrf_k": rag.RRF_K,
-            "candidate_limit": 30,
+            "rrf_dense_weight": rag.RRF_DENSE_WEIGHT,
+            "rrf_bm25_weight": rag.RRF_BM25_WEIGHT,
+            "candidate_limit": rag.CANDIDATE_LIMIT,
+            "reranker_model": rag.RERANKER_MODEL,
+            "reranker_revision": rag.RERANKER_REVISION,
+            "reranker_enabled": rag.RERANK_ENABLED,
+            "rerank_candidates": rag.RERANK_CANDIDATES,
+            "ocr_dpi": rag.OCR_DPI,
+            "chunker_version": rag.CHUNKER_VERSION,
+            "normalization_version": rag.NORMALIZATION_VERSION,
         },
         "metrics": {
             "overall": results["overall"],
@@ -491,9 +682,11 @@ def main() -> None:
         },
     }
 
-    if args.check_baseline and args.baseline.exists():
-        previous = json.loads(args.baseline.read_text(encoding="utf-8"))
-        problems = compare_with_baseline(results, previous)
+    if args.check_baseline and baseline_path.exists():
+        previous = json.loads(baseline_path.read_text(encoding="utf-8"))
+        problems = compare_with_baseline(
+            results, previous, dataset_sha, source_sha
+        )
         if problems:
             print("Baseline check failed:")
             for problem in problems:
@@ -501,25 +694,29 @@ def main() -> None:
             raise SystemExit(1)
         print("Baseline check passed.")
 
+    args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(
         build_report(
             dataset,
             results,
             baseline,
             dataset_path,
+            baseline_path,
             dataset_sha,
             source_sha,
             point_count,
+            active_collection,
             elapsed,
         ),
         encoding="utf-8",
     )
     if args.write_baseline:
-        args.baseline.write_text(
+        baseline_path.parent.mkdir(parents=True, exist_ok=True)
+        baseline_path.write_text(
             json.dumps(baseline, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
         )
-        print(f"Baseline written: {args.baseline}")
+        print(f"Baseline written: {baseline_path}")
 
     print(f"Report written: {args.report}")
     for mode in MODES:
@@ -528,6 +725,7 @@ def main() -> None:
         print(
             f"{mode}: HitRate@5={pct(overall['hit_rate_at_5'])}, "
             f"MRR@10={overall['mrr_at_10']:.3f}, "
+            f"chunkHit@5={pct(overall['chunk_hit_rate_at_5'])}, "
             f"formula@5={pct(formula['formula_hit_at_5'])}"
         )
 

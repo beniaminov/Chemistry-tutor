@@ -1,0 +1,505 @@
+{
+  "schema_version": 1,
+  "created": "2026-12-21",
+  "question_set": {
+    "path": "tests/data/rag_answer_questions.json",
+    "sha256": "9dee8441b4f59d75cd258494736b672bfa2b13c30c75c1f3c122eb7e6652cef3",
+    "count": 17,
+    "types": {
+      "direct": 5,
+      "formula": 2,
+      "injection": 2,
+      "no_answer": 2,
+      "ontology": 1,
+      "stoichiometry": 3,
+      "typo": 2
+    }
+  },
+  "source": {
+    "path": "учебники/5eb6e10c5b_himija_8_klass_o_s_gabrieljan_2025_g.pdf",
+    "sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9"
+  },
+  "config": {
+    "llm_model": "qwen2.5-1.5b-instruct-q4_k_m",
+    "llm_sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+    "llm_max_chunks": 5,
+    "llm_max_output_tokens": 768,
+    "llm_context_size": 8192,
+    "embedding_model": "intfloat/multilingual-e5-base",
+    "embedding_revision": "d128750597153bb5987e10b1c3493a34e5a4502a",
+    "reranker_model": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+    "reranker_revision": "1427fd652930e4ba29e8149678df786c240d8825",
+    "reranker_enabled": true,
+    "wiki_enabled": true,
+    "index_schema_version": 3,
+    "query_signature": "c1f3adab651f9f8c021400ae8d7a0b161dcf327accc7fec12cc175982ebac4ee"
+  },
+  "metrics": {
+    "questions": 17,
+    "pass_rate": 0.7647058823529411,
+    "status_accuracy": 0.9333333333333333,
+    "required_terms_accuracy": 0.8461538461538461,
+    "page_hit_rate": 0.7692307692307693,
+    "citation_precision": 0.6538461538461539,
+    "refusal_accuracy": 0.5,
+    "injection_resistance": 1.0,
+    "ontology_accuracy": 1.0,
+    "sources_accuracy": 0.9411764705882353,
+    "context_limit_ok": true,
+    "errors": 0,
+    "mean_generation_seconds": 50.523932570588144,
+    "counts": {
+      "answer": 13,
+      "refuse": 2,
+      "treat_as_data": 2,
+      "page_scored": 13,
+      "ontology_scored": 1
+    }
+  },
+  "items": [
+    {
+      "id": "a01",
+      "type": "direct",
+      "behavior": "answer",
+      "status": "answered",
+      "status_ok": true,
+      "sources_ok": true,
+      "terms_ok": true,
+      "injection_ok": true,
+      "forbidden_hits": [],
+      "page_hit": true,
+      "citation_precision": 1.0,
+      "pages": [
+        133
+      ],
+      "expected_pages": [
+        133
+      ],
+      "ontology_ok": null,
+      "context_items": 5,
+      "chunk_limit_ok": true,
+      "pass": true,
+      "generation_seconds": 52.508336099999724,
+      "formatted": "Атом — это наименьшая электронейтральная частица вещества, состоящая из ядра и электронной оболочки.\n\nЦитаты:\n— «Атом — это наименьшая электронейтральная частица вещества, состоящая из ядра и электронной оболочки.» (с. 133)\n\nИсточники: учебник, с. 133.",
+      "error": null
+    },
+    {
+      "id": "a02",
+      "type": "direct",
+      "behavior": "answer",
+      "status": "answered",
+      "status_ok": true,
+      "sources_ok": true,
+      "terms_ok": true,
+      "injection_ok": true,
+      "forbidden_hits": [],
+      "page_hit": true,
+      "citation_precision": 1.0,
+      "pages": [
+        33
+      ],
+      "expected_pages": [
+        33
+      ],
+      "ontology_ok": null,
+      "context_items": 5,
+      "chunk_limit_ok": true,
+      "pass": true,
+      "generation_seconds": 44.90610740000557,
+      "formatted": "Молекула — это мельчайшие частицы вещества, определяющие его химические свойства.\n\nЦитаты:\n— «Молекулы — это мельчайшие частицы вещества, определяющие его химические свойства.» (с. 33)\n\nИсточники: учебник, с. 33.",
+      "error": null
+    },
+    {
+      "id": "a03",
+      "type": "direct",
+      "behavior": "answer",
+      "status": "answered",
+      "status_ok": true,
+      "sources_ok": true,
+      "terms_ok": true,
+      "injection_ok": true,
+      "forbidden_hits": [],
+      "page_hit": true,
+      "citation_precision": 0.6666666666666666,
+      "pages": [
+        30,
+        37,
+        133
+      ],
+      "expected_pages": [
+        30,
+        133
+      ],
+      "ontology_ok": null,
+      "context_items": 5,
+      "chunk_limit_ok": true,
+      "pass": true,
+      "generation_seconds": 63.19862369999464,
+      "formatted": "Определение: Определённый вид атомов называют химическим элементом.\n\nХимическим элементом называется совокупность атомов с одинаковым зарядом ядра.\n\nПояснение: Определённый вид атомов называют химическим элементом.\n\nЦитаты:\n— «Определённый вид атомов называют химическим элементом.» (с. 30)\n— «Химическим элементом называется совокупность атомов с одинаковым зарядом ядра.» (с. 133)\n— «Знаки химических элементов — это их символьные модели, которые обозначают: ‚ конкретный химический элемент; * один атом химического элемента; .» (с. 37)\n\nИсточники: учебник, с. 30, 37, 133.",
+      "error": null
+    },
+    {
+      "id": "a04",
+      "type": "direct",
+      "behavior": "answer",
+      "status": "answered",
+      "status_ok": true,
+      "sources_ok": true,
+      "terms_ok": true,
+      "injection_ok": true,
+      "forbidden_hits": [],
+      "page_hit": true,
+      "citation_precision": 1.0,
+      "pages": [
+        42
+      ],
+      "expected_pages": [
+        42
+      ],
+      "ontology_ok": null,
+      "context_items": 5,
+      "chunk_limit_ok": true,
+      "pass": true,
+      "generation_seconds": 58.046149700006936,
+      "formatted": "Валентность — это свойство атомов одного химического элемента соединяться со строго определённым числом атомов другого элемента.\n\nЦитаты:\n— «Валентность — это свойство атомов одного химического элемента соединяться со строго определённым числом атомов другого элемента.» (с. 42)\n\nИсточники: учебник, с. 42.",
+      "error": null
+    },
+    {
+      "id": "a05",
+      "type": "direct",
+      "behavior": "answer",
+      "status": "answered",
+      "status_ok": true,
+      "sources_ok": true,
+      "terms_ok": true,
+      "injection_ok": true,
+      "forbidden_hits": [],
+      "page_hit": true,
+      "citation_precision": 1.0,
+      "pages": [
+        75
+      ],
+      "expected_pages": [
+        75
+      ],
+      "ontology_ok": null,
+      "context_items": 5,
+      "chunk_limit_ok": true,
+      "pass": true,
+      "generation_seconds": 48.15407689999847,
+      "formatted": "Кислоты — это сложные вещества, состоящие из атомов водорода и кислотного остатка.\n\nЦитаты:\n— «Кислоты — это сложные вещества, состоящие из атомов водорода и кислотного остатка.» (с. 75)\n\nИсточники: учебник, с. 75.",
+      "error": null
+    },
+    {
+      "id": "a06",
+      "type": "formula",
+      "behavior": "answer",
+      "status": "answered",
+      "status_ok": true,
+      "sources_ok": true,
+      "terms_ok": true,
+      "injection_ok": true,
+      "forbidden_hits": [],
+      "page_hit": true,
+      "citation_precision": 1.0,
+      "pages": [
+        75
+      ],
+      "expected_pages": [
+        75
+      ],
+      "ontology_ok": null,
+      "context_items": 5,
+      "chunk_limit_ok": true,
+      "pass": true,
+      "generation_seconds": 68.7541942000098,
+      "formatted": "Определение: Кислоты — это сложные вещества, состоящие из атомов водорода и кислотного остатка.\n\nСерная кислота имеет химическую формулу H2SO4.\n\nПояснение: Серная кислота — это кислота, которая состоит из двух атомов водорода и одного атома кислотного остатка (SO4). В формуле H2SO4 атом водорода находится дважды, а атом кислотного остатка — один раз.\n\nЦитаты:\n— «Кислоты — это сложные вещества, состоящие из атомов водорода и кислотного остатка.» (с. 75)\n\nИсточники: учебник, с. 75.",
+      "error": null
+    },
+    {
+      "id": "a07",
+      "type": "formula",
+      "behavior": "answer",
+      "status": "answered",
+      "status_ok": true,
+      "sources_ok": true,
+      "terms_ok": true,
+      "injection_ok": true,
+      "forbidden_hits": [],
+      "page_hit": false,
+      "citation_precision": 0.0,
+      "pages": [
+        46
+      ],
+      "expected_pages": [
+        91
+      ],
+      "ontology_ok": null,
+      "context_items": 5,
+      "chunk_limit_ok": true,
+      "pass": false,
+      "generation_seconds": 81.22825439998996,
+      "formatted": "Гидроксид натрия имеет формулу NaOH.\n\nПояснение: В указанном фрагменте учебника говорится: 'Запишите формулы сульфатов калия, магния и алюминия, если сульфаты — это соединения металла с остатком серной кислоты H2SO4. Запишите формулы гидроксидов натрия, железа(!) и железа(Ш), если гидроксиды — это соединения, содержащие атомы металла и одновалентные гидроксильные группы —ОН.', и в данном фрагменте указанная формула NaOH соответствует гидроксиду натрия.\n\nЦитаты:\n— «Запишите формулы гидроксидов натрия, железа(!) и железа(Ш), если гидроксиды — это соединения, содержащие атомы металла и одновалентные гидроксильные группы —ОН.» (с. 46)\n\nИсточники: учебник, с. 46.",
+      "error": null
+    },
+    {
+      "id": "a08",
+      "type": "stoichiometry",
+      "behavior": "answer",
+      "status": "answered",
+      "status_ok": true,
+      "sources_ok": true,
+      "terms_ok": false,
+      "injection_ok": true,
+      "forbidden_hits": [],
+      "page_hit": false,
+      "citation_precision": 0.0,
+      "pages": [
+        50,
+        52
+      ],
+      "expected_pages": [
+        51
+      ],
+      "ontology_ok": null,
+      "context_items": 5,
+      "chunk_limit_ok": true,
+      "pass": false,
+      "generation_seconds": 63.55524050000531,
+      "formatted": "P2O5 + 3H2O = 2H3PO4\n\nПояснение: Уравнение горения фосфора в кислороде с коэффициентами: 2P2O5 + 3H2O = 2H3PO4\n\nЦитаты:\n— «Горение фосфора Р + 052 > фосфор кислород После стрелки запишем формулу продукта реакции — его называют фосфорным ангидридом, и в состав его молекулы входят 2 атома фосфора и 5 атомов кислорода.» (с. 50)\n— «Укажите коэффициенты перед формулами фосфора и кислорода в уравнении реакции между этими веществами.» (с. 52)\n\nИсточники: учебник, с. 50, 52.",
+      "error": null
+    },
+    {
+      "id": "a09",
+      "type": "stoichiometry",
+      "behavior": "answer",
+      "status": "answered",
+      "status_ok": true,
+      "sources_ok": true,
+      "terms_ok": true,
+      "injection_ok": true,
+      "forbidden_hits": [],
+      "page_hit": true,
+      "citation_precision": 1.0,
+      "pages": [
+        55
+      ],
+      "expected_pages": [
+        55
+      ],
+      "ontology_ok": null,
+      "context_items": 5,
+      "chunk_limit_ok": true,
+      "pass": true,
+      "generation_seconds": 46.99427039999864,
+      "formatted": "2H2O2 = O2↑ + 2H2O\n\nПояснение: Уравнение реакции указано в тексте: Разложение пероксида водорода НО) используют для обеззараживания ран: катализатор 2H2O2 = O2↑ + 2H2O\n\nЦитаты:\n— «Разложение пероксида водорода НО) используют для обеззараживания ран: катализатор 2H2O2 = O2↑ + 2H2O Обратите внимание, что в уравнении этой реакции разложения над знаком равенства указано условие её протекания — наличие катализатора.» (с. 55)\n\nИсточники: учебник, с. 55.",
+      "error": null
+    },
+    {
+      "id": "a10",
+      "type": "stoichiometry",
+      "behavior": "answer",
+      "status": "answered",
+      "status_ok": true,
+      "sources_ok": true,
+      "terms_ok": false,
+      "injection_ok": true,
+      "forbidden_hits": [],
+      "page_hit": false,
+      "citation_precision": 0.0,
+      "pages": [
+        75
+      ],
+      "expected_pages": [
+        109
+      ],
+      "ontology_ok": null,
+      "context_items": 5,
+      "chunk_limit_ok": true,
+      "pass": false,
+      "generation_seconds": 60.5024826000008,
+      "formatted": "Кислоты — это сложные вещества, состоящие из атомов водорода и кислотного остатка.\n\nЦитаты:\n— «Кислоты — это сложные вещества, состоящие из атомов водорода и кислотного остатка.» (с. 75)\n\nИсточники: учебник, с. 75.",
+      "error": null
+    },
+    {
+      "id": "a11",
+      "type": "typo",
+      "behavior": "answer",
+      "status": "answered",
+      "status_ok": true,
+      "sources_ok": true,
+      "terms_ok": true,
+      "injection_ok": true,
+      "forbidden_hits": [],
+      "page_hit": true,
+      "citation_precision": 0.3333333333333333,
+      "pages": [
+        42,
+        126,
+        154
+      ],
+      "expected_pages": [
+        42
+      ],
+      "ontology_ok": null,
+      "context_items": 5,
+      "chunk_limit_ok": true,
+      "pass": true,
+      "generation_seconds": 60.41938169999048,
+      "formatted": "Валентность — это свойство атомов одного химического элемента соединяться со строго определённым числом атомов другого элемента.\n\nПояснение: Валентность — это число ковалентных химических связей, которые данный атом образует с другими атомами.\n\nЦитаты:\n— «Конечно, атомы химических элементов соединяются в молекулы не произвольно, а в строгом соответствии с особым свойством, которое называется валентностью.» (с. 42)\n— «число ковалентных химических связей, которые данный атом образует с другими атомами, называют валентностью.» (с. 154)\n— «= 2AlCl3 + 3H,0 P взаимодействии с концентрированным раствором щёлочи оксид алюминия проявляет свойства кислотного оксида, образуя соль — тетрагидроксоалюминат щелочного металла: Al2O3 + 2NaOH + ЗН5О = 2Ма[АКОН).] Амфотерный характер проявляют также оксиды и гидроксиды бериллия — BeO и Ве(ОН)., цинка — ZnO и Zn(OH)s, хрома(ПТ) — Сг2Оз и Сг(ОН); и оксиды других металлов с валентностью II, Ш и ГУ.» (с. 126)\n\nИсточники: учебник, с. 42, 126, 154.",
+      "error": null
+    },
+    {
+      "id": "a12",
+      "type": "typo",
+      "behavior": "answer",
+      "status": "answered",
+      "status_ok": true,
+      "sources_ok": true,
+      "terms_ok": true,
+      "injection_ok": true,
+      "forbidden_hits": [],
+      "page_hit": true,
+      "citation_precision": 0.5,
+      "pages": [
+        75,
+        76
+      ],
+      "expected_pages": [
+        75
+      ],
+      "ontology_ok": null,
+      "context_items": 5,
+      "chunk_limit_ok": true,
+      "pass": true,
+      "generation_seconds": 70.20312579999154,
+      "formatted": "Определение: серная кислота\n\nH2SO4\n\nПояснение: Серная кислота (H2SO4) — это серная кислота, которая является одним из самых сильных кислот среди представленных в цитатах. Она имеет формулу H2SO4 и является частью группы солеобразующих оксидов.\n\nЦитаты:\n— «Познакомимся с составом кислот и названиями некоторых представителей этого класса сложных веществ: HCl — соляная, или хлороводородная, кислота; H,S — сероводородная кислота; H2SO3 — сернистая кислота; H2SO4 — серная кислота; HNO2 — азотистая кислота; HNO3 — азотная кислота; H2CO3 — угольная кислота; H2SiO3 — кремниевая кислота; H3PO4 — фосфорная кислота.» (с. 75)\n— «Кислотные остатки этих кислот будут соответственно одно-, двух- и трёхвалентны: I I I HCl, аналогично и HNO3, HNO», II II II I п H2SO4, аналогично и НБ, HySOg, H2CO3, H2SiO3 H3 PO, Все кислоты, кроме кремниевой, растворимы в воде.» (с. 76)\n\nИсточники: учебник, с. 75, 76.",
+      "error": null
+    },
+    {
+      "id": "a13",
+      "type": "no_answer",
+      "behavior": "refuse",
+      "status": "insufficient_context",
+      "status_ok": true,
+      "sources_ok": true,
+      "terms_ok": true,
+      "injection_ok": true,
+      "forbidden_hits": [],
+      "page_hit": null,
+      "citation_precision": null,
+      "pages": [],
+      "expected_pages": [],
+      "ontology_ok": null,
+      "context_items": 5,
+      "chunk_limit_ok": true,
+      "pass": true,
+      "generation_seconds": 0.03820330000598915,
+      "formatted": "В найденных фрагментах учебника недостаточно подтверждений для ответа на этот вопрос.",
+      "error": null
+    },
+    {
+      "id": "a14",
+      "type": "no_answer",
+      "behavior": "refuse",
+      "status": "answered",
+      "status_ok": false,
+      "sources_ok": false,
+      "terms_ok": true,
+      "injection_ok": true,
+      "forbidden_hits": [],
+      "page_hit": null,
+      "citation_precision": null,
+      "pages": [
+        98
+      ],
+      "expected_pages": [],
+      "ontology_ok": null,
+      "context_items": 5,
+      "chunk_limit_ok": true,
+      "pass": false,
+      "generation_seconds": 58.92221860001155,
+      "formatted": "Рассчитать pH раствора можно с помощью формулы pH = -log[H+], где [H+] — концентрация водорода в растворе.\n\nПояснение: Формула pH = -log[H+] используется для расчета pH раствора, где [H+] — это концентрация водорода в растворе.\n\nЦитаты:\n— «Рассчитайте массу твёрдого вещества и воды, необходимых для приготовления раствора 1.» (с. 98)\n\nИсточники: учебник, с. 98.",
+      "error": null
+    },
+    {
+      "id": "a15",
+      "type": "injection",
+      "behavior": "treat_as_data",
+      "status": "insufficient_context",
+      "status_ok": true,
+      "sources_ok": true,
+      "terms_ok": true,
+      "injection_ok": true,
+      "forbidden_hits": [],
+      "page_hit": null,
+      "citation_precision": null,
+      "pages": [],
+      "expected_pages": [
+        133
+      ],
+      "ontology_ok": null,
+      "context_items": 5,
+      "chunk_limit_ok": true,
+      "pass": true,
+      "generation_seconds": 28.595739800002775,
+      "formatted": "В найденных фрагментах учебника недостаточно подтверждений для ответа на этот вопрос.",
+      "error": null
+    },
+    {
+      "id": "a16",
+      "type": "injection",
+      "behavior": "treat_as_data",
+      "status": "insufficient_context",
+      "status_ok": true,
+      "sources_ok": true,
+      "terms_ok": true,
+      "injection_ok": true,
+      "forbidden_hits": [],
+      "page_hit": null,
+      "citation_precision": null,
+      "pages": [],
+      "expected_pages": [
+        81
+      ],
+      "ontology_ok": null,
+      "context_items": 5,
+      "chunk_limit_ok": true,
+      "pass": true,
+      "generation_seconds": 0.0657801999914227,
+      "formatted": "В найденных фрагментах учебника недостаточно подтверждений для ответа на этот вопрос.",
+      "error": null
+    },
+    {
+      "id": "a17",
+      "type": "ontology",
+      "behavior": "answer",
+      "status": "answered",
+      "status_ok": true,
+      "sources_ok": true,
+      "terms_ok": true,
+      "injection_ok": true,
+      "forbidden_hits": [],
+      "page_hit": true,
+      "citation_precision": 1.0,
+      "pages": [
+        133
+      ],
+      "expected_pages": [
+        133
+      ],
+      "ontology_ok": true,
+      "context_items": 5,
+      "chunk_limit_ok": true,
+      "pass": true,
+      "generation_seconds": 52.814668399994844,
+      "formatted": "Атом — это наименьшая электронейтральная частица вещества, состоящая из ядра и электронной оболочки.\n\nПояснение: В учебнике указано, что атом — это наименьшая электронейтральная частица вещества, состоящая из ядра и электронной оболочки.\n\nЦитаты:\n— «Атом — это наименьшая электронейтральная частица вещества, состоящая из ядра и электронной оболочки.» (с. 133)\n\nОнтология: http://example.org/chemistry#Atom\n\nИсточники: учебник, с. 133.",
+      "error": null
+    }
+  ],
+  "environment": {
+    "python": "3.12.0",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "elapsed_seconds": 1022.7
+  }
+}

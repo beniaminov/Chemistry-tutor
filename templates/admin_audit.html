@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Аудит{% endblock %}
+{% block content %}
+<h1>Журнал аудита</h1>
+<p class="muted">Wiki-изменения, версии онтологии и административные действия (загрузка материалов, запуск переиндексации).</p>
+{% if entries %}
+  <div class="table-scroll">
+    <table class="data-table">
+      <thead><tr><th>Время</th><th>Раздел</th><th>Действие</th><th>Автор</th><th>Объект</th><th>Детали</th></tr></thead>
+      <tbody>
+        {% for entry in entries %}
+          <tr>
+            <td><code>{{ entry.timestamp }}</code></td>
+            <td>{{ entry.kind }}</td>
+            <td>{{ entry.action }}</td>
+            <td>{{ entry.actor }}</td>
+            <td>{{ entry.card_id or entry.details.version_id or entry.details.job_id or "—" }}</td>
+            <td>
+              <details>
+                <summary>Показать</summary>
+                <pre class="json-details">{{ entry.details | tojson(indent=2) }}</pre>
+              </details>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <p class="muted">Записей аудита пока нет.</p>
+{% endif %}
+{% endblock %}

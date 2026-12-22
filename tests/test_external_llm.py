@@ -1,0 +1,406 @@
+"""Tests for free external LLM settings, client, and RAG integration."""
+
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import httpx
+
+import scripts.external_llm as external_llm
+import scripts.local_rag as rag
+import scripts.web_app as web_app
+
+ATOM_QUESTION = "Что такое атом?"
+ATOM_DEFINITION = (
+    "Атом — это наименьшая электронейтральная частица вещества, "
+    "состоящая из ядра и электронной оболочки."
+)
+ATOM_URI = "http://example.org/chemistry#Atom"
+ENV_KEYS = [
+    "CHEM_EXTERNAL_LLM_PROVIDER",
+    "CHEM_EXTERNAL_LLM_MODEL",
+    "CHEM_EXTERNAL_LLM_API_KEY",
+    "CHEM_EXTERNAL_LLM_BASE_URL",
+    "CHEM_EXTERNAL_LLM_TIMEOUT_SECONDS",
+    "OPENCODE_API_KEY",
+]
+
+
+def clear_llm_env() -> dict[str, str]:
+    return {key: "" for key in ENV_KEYS}
+
+
+def make_chunks(count: int = 5) -> list[dict]:
+    chunks = []
+    for page in range(1, count + 1):
+        text = ATOM_DEFINITION if page == 1 else f"Фрагмент {page}."
+        chunks.append(
+            {
+                "page": page,
+                "chunk_id": f"chunk-{page}",
+                "text": text,
+                "dense_score": 0.9,
+            }
+        )
+    return chunks
+
+
+def answer_json(
+    *,
+    definition: str = "",
+    answer: str = "Ответ.",
+    pages: tuple[int, ...] = (1,),
+) -> str:
+    return json.dumps(
+        {
+            "status": "answered",
+            "definition": definition,
+            "answer": answer,
+            "explanation": "",
+            "pages": list(pages),
+        },
+        ensure_ascii=False,
+    )
+
+
+class FakeExternalClient:
+    def __init__(self, responses):
+        self.responses = list(responses)
+        self.calls = []
+        self.backend_name = "external:test/model"
+
+    def create_chat_completion(self, *, messages, **kwargs):
+        self.calls.append((messages, kwargs))
+        item = self.responses[min(len(self.calls) - 1, len(self.responses) - 1)]
+        if isinstance(item, Exception):
+            raise item
+        return {"choices": [{"message": {"content": item}}]}
+
+
+class ExternalLLMCatalogAndSettingsTests(unittest.TestCase):
+    def test_catalog_contains_default_free_model(self):
+        providers = external_llm.catalog()
+        provider_ids = [provider["id"] for provider in providers]
+        self.assertEqual(len(provider_ids), len(set(provider_ids)))
+        self.assertEqual(external_llm.DEFAULT_PROVIDER, "opencode")
+        self.assertEqual(external_llm.DEFAULT_MODEL, "deepseek-v4.1-flash-free")
+        self.assertEqual(
+            external_llm.DEFAULT_CHOICE, "opencode|deepseek-v4.1-flash-free"
+        )
+        default_provider = external_llm.provider_by_id("opencode")
+        self.assertIsNotNone(default_provider)
+        self.assertEqual(
+            default_provider["base_url"], "https://opencode.ai/inference/openai/v1"
+        )
+        default_model = external_llm.find_model("opencode", "deepseek-v4.1-flash-free")
+        self.assertIsNotNone(default_model)
+        self.assertTrue(default_model["default"])
+        self.assertTrue(default_model["recommended"])
+        self.assertEqual(default_model["label"], "DeepSeek V4.1 Flash 1214 Free")
+        for provider in providers:
+            self.assertTrue(provider["name"])
+            self.assertTrue(provider["free_note"])
+            self.assertTrue(provider["base_url"].startswith("https://"))
+            self.assertTrue(provider["models"])
+            for model in provider["models"]:
+                self.assertTrue(external_llm.valid_model_id(model["id"]))
+
+    def test_defaults_and_masking_without_saved_settings(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "external_llm.json"
+            with patch.dict(os.environ, clear_llm_env()):
+                config = external_llm.resolve_config(path)
+            self.assertEqual(config["provider"], "opencode")
+            self.assertEqual(config["model"], "deepseek-v4.1-flash-free")
+            self.assertEqual(config["choice"], external_llm.DEFAULT_CHOICE)
+            self.assertEqual(
+                config["base_url"], "https://opencode.ai/inference/openai/v1"
+            )
+            self.assertFalse(config["configured"])
+            self.assertEqual(config["source"], "none")
+            self.assertTrue(config["is_default"])
+            self.assertNotIn("api_key", external_llm.public_config(config))
+
+    def test_save_load_masking_and_env_overrides(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "external_llm.json"
+            with patch.dict(os.environ, clear_llm_env()):
+                external_llm.write_settings(
+                    path,
+                    {
+                        "provider": "opencode",
+                        "model": "deepseek-v4.1-flash-free",
+                        "api_key": "oc-secret-key-123456",
+                        "timeout_seconds": 12,
+                    },
+                )
+                config = external_llm.resolve_config(path)
+                self.assertTrue(config["configured"])
+                self.assertEqual(config["source"], "file")
+                self.assertEqual(config["api_key_masked"], "oc-…3456")
+                self.assertNotIn("oc-secret-key-123456", json.dumps(
+                    external_llm.public_config(config), ensure_ascii=False
+                ))
+                loaded = external_llm.load_settings(path)
+                self.assertEqual(loaded["api_key"], "oc-secret-key-123456")
+
+                env = {
+                    "CHEM_EXTERNAL_LLM_PROVIDER": "groq",
+                    "CHEM_EXTERNAL_LLM_MODEL": "llama-3.3-70b-versatile",
+                    "CHEM_EXTERNAL_LLM_API_KEY": "gsk-secret-key-123456",
+                }
+                with patch.dict(os.environ, {**clear_llm_env(), **env}):
+                    env_config = external_llm.resolve_config(path)
+                self.assertEqual(env_config["provider"], "groq")
+                self.assertEqual(env_config["model"], "llama-3.3-70b-versatile")
+                self.assertEqual(
+                    env_config["base_url"], "https://api.groq.com/openai/v1"
+                )
+                self.assertEqual(env_config["source"], "env")
+                self.assertTrue(env_config["configured"])
+
+    def test_opencode_api_key_env_fallback(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "missing.json"
+            with patch.dict(
+                os.environ,
+                {**clear_llm_env(), "OPENCODE_API_KEY": "oc-env-key-123456"},
+            ):
+                config = external_llm.resolve_config(path)
+            self.assertEqual(config["provider"], "opencode")
+            self.assertEqual(config["model"], "deepseek-v4.1-flash-free")
+            self.assertTrue(config["configured"])
+            self.assertEqual(config["source"], "env")
+            self.assertEqual(config["api_key_masked"], "oc-…3456")
+
+
+class ExternalLLMClientTests(unittest.TestCase):
+    def config(self) -> dict:
+        return {
+            "provider": "opencode",
+            "model": "deepseek-v4.1-flash-free",
+            "api_key": "oc-secret-key-123456",
+            "base_url": "https://opencode.ai/inference/openai/v1",
+            "timeout_seconds": 12,
+            "configured": True,
+        }
+
+    def test_success_request_headers_and_response_format(self):
+        captured = {}
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            captured["url"] = str(request.url)
+            captured["headers"] = dict(request.headers)
+            captured["payload"] = json.loads(request.content.decode("utf-8"))
+            return httpx.Response(
+                200,
+                json={"choices": [{"message": {"content": '{"ok": true}'}}]},
+            )
+
+        client = external_llm.build_client(
+            self.config(), transport=httpx.MockTransport(handler)
+        )
+        result = client.create_chat_completion(
+            messages=[{"role": "user", "content": "Привет"}],
+            response_format={"type": "json_schema", "json_schema": {}},
+            max_tokens=128,
+        )
+        self.assertEqual(result["choices"][0]["message"]["content"], '{"ok": true}')
+        self.assertEqual(
+            captured["url"],
+            "https://opencode.ai/inference/openai/v1/chat/completions",
+        )
+        self.assertEqual(
+            captured["headers"]["authorization"], "Bearer oc-secret-key-123456"
+        )
+        self.assertEqual(captured["payload"]["model"], "deepseek-v4.1-flash-free")
+        self.assertEqual(captured["payload"]["response_format"], {"type": "json_object"})
+        self.assertEqual(captured["payload"]["max_tokens"], 128)
+
+    def test_retries_without_response_format_on_400(self):
+        payloads = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            payload = json.loads(request.content.decode("utf-8"))
+            payloads.append(payload)
+            if "response_format" in payload:
+                return httpx.Response(
+                    400,
+                    json={"error": {"message": "response_format is not supported"}},
+                )
+            return httpx.Response(
+                200,
+                json={"choices": [{"message": {"content": "ok"}}]},
+            )
+
+        client = external_llm.build_client(
+            self.config(), transport=httpx.MockTransport(handler)
+        )
+        result = client.create_chat_completion(
+            messages=[{"role": "user", "content": "Привет"}],
+            response_format={"type": "json_schema", "json_schema": {}},
+        )
+        self.assertEqual(result["choices"][0]["message"]["content"], "ok")
+        self.assertEqual(len(payloads), 2)
+        self.assertIn("response_format", payloads[0])
+        self.assertNotIn("response_format", payloads[1])
+
+    def test_error_sanitizes_api_key_and_handles_timeout(self):
+        def unauthorized(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(
+                401,
+                json={
+                    "error": {
+                        "message": "invalid key oc-secret-key-123456"
+                    }
+                },
+            )
+
+        client = external_llm.build_client(
+            self.config(), transport=httpx.MockTransport(unauthorized)
+        )
+        with self.assertRaises(external_llm.ExternalLLMError) as context:
+            client.create_chat_completion(
+                messages=[{"role": "user", "content": "Привет"}]
+            )
+        message = str(context.exception)
+        self.assertIn("HTTP 401", message)
+        self.assertIn("oc-…3456", message)
+        self.assertNotIn("oc-secret-key-123456", message)
+
+        def timeout(request: httpx.Request) -> httpx.Response:
+            raise httpx.ReadTimeout("timed out", request=request)
+
+        client = external_llm.build_client(
+            self.config(), transport=httpx.MockTransport(timeout)
+        )
+        with self.assertRaisesRegex(
+            external_llm.ExternalLLMError, "не ответила в отведённое время"
+        ):
+            client.create_chat_completion(
+                messages=[{"role": "user", "content": "Привет"}]
+            )
+
+    def test_unconfigured_client_is_rejected(self):
+        with self.assertRaises(external_llm.ExternalLLMError):
+            external_llm.build_client(
+                {"provider": "opencode", "model": "x", "api_key": "", "configured": False}
+            )
+
+
+class ExternalGenerationIntegrationTests(unittest.TestCase):
+    def test_generate_answer_uses_external_client(self):
+        fake = FakeExternalClient(
+            [
+                answer_json(
+                    definition=ATOM_DEFINITION,
+                    answer=ATOM_DEFINITION,
+                    pages=(1,),
+                )
+            ]
+        )
+        result = rag.generate_answer(ATOM_QUESTION, make_chunks(), llm=fake)
+        self.assertEqual(result["status"], "answered")
+        self.assertEqual(result["pages"], [1])
+        self.assertEqual(result["backend"], "external:test/model")
+        self.assertFalse(result["fallback"])
+        self.assertIn("Атом", result["answer"])
+        self.assertEqual(len(fake.calls), 1)
+
+    def test_generate_answer_falls_back_after_invalid_json(self):
+        fake = FakeExternalClient(["не JSON", "всё ещё не JSON"])
+        result = rag.generate_answer(ATOM_QUESTION, make_chunks(), llm=fake)
+        self.assertEqual(result["status"], "answered")
+        self.assertEqual(result["pages"], [1])
+        self.assertEqual(result["backend"], "external:test/model")
+        self.assertTrue(result["fallback"])
+        self.assertIn(ATOM_DEFINITION, result["answer"])
+        self.assertEqual(len(fake.calls), 2)
+
+    def test_generate_answer_falls_back_after_external_timeout(self):
+        fake = FakeExternalClient(
+            [external_llm.ExternalLLMError("Внешняя LLM не ответила в отведённое время.")]
+        )
+        result = rag.generate_answer(ATOM_QUESTION, make_chunks(), llm=fake)
+        self.assertEqual(result["status"], "answered")
+        self.assertEqual(result["pages"], [1])
+        self.assertTrue(result["fallback"])
+        self.assertIn(ATOM_DEFINITION, result["answer"])
+        self.assertEqual(len(fake.calls), 1)
+
+    def test_local_rag_question_uses_external_factory_and_caches_models(self):
+        fake_llm = FakeExternalClient(
+            [
+                answer_json(
+                    definition=ATOM_DEFINITION,
+                    answer=ATOM_DEFINITION,
+                    pages=(1,),
+                )
+            ]
+        )
+        config = web_app.WebConfig(external_client_factory=lambda: fake_llm)
+        fake_model = type("FakeModel", (), {"max_seq_length": 0})()
+        with (
+            patch.object(rag, "load_embeddings", return_value=fake_model) as load_emb,
+            patch.object(rag, "retrieve_context", return_value=make_chunks()) as retrieve,
+            patch.object(
+                rag,
+                "release_reranker",
+                side_effect=AssertionError("reranker must stay cached"),
+            ),
+        ):
+            result = web_app.local_rag_question(ATOM_QUESTION, config=config)
+        self.assertEqual(result["backend"], "external:test/model")
+        self.assertEqual(result["pages"], [1])
+        self.assertEqual(result["sources"][0]["page"], 1)
+        load_emb.assert_called_once()
+        retrieve.assert_called_once()
+        self.assertEqual(
+            retrieve.call_args.kwargs["rerank_limit"],
+            rag.PRODUCTION_RERANK_CANDIDATES,
+        )
+
+    def test_local_rag_question_builds_client_from_saved_settings(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "external_llm.json"
+            with patch.dict(os.environ, clear_llm_env()):
+                external_llm.write_settings(
+                    path,
+                    {
+                        "provider": "opencode",
+                        "model": "deepseek-v4.1-flash-free",
+                        "api_key": "oc-secret-key-123456",
+                        "timeout_seconds": 12,
+                    },
+                )
+                fake_llm = FakeExternalClient(
+                    [
+                        answer_json(
+                            definition=ATOM_DEFINITION,
+                            answer=ATOM_DEFINITION,
+                            pages=(1,),
+                        )
+                    ]
+                )
+                config = web_app.WebConfig(external_llm_path=path)
+                fake_model = type("FakeModel", (), {"max_seq_length": 0})()
+                with (
+                    patch.object(rag, "load_embeddings", return_value=fake_model),
+                    patch.object(rag, "retrieve_context", return_value=make_chunks()),
+                    patch.object(
+                        external_llm, "build_client", return_value=fake_llm
+                    ) as build,
+                ):
+                    result = web_app.local_rag_question(ATOM_QUESTION, config=config)
+        build.assert_called_once()
+        self.assertTrue(build.call_args.args[0]["configured"])
+        self.assertEqual(result["backend"], "external:test/model")
+
+
+if __name__ == "__main__":
+    unittest.main()

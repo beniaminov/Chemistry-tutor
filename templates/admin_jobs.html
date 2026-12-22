@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Фоновые задачи{% endblock %}
+{% block content %}
+<h1>Фоновые задачи</h1>
+<p class="muted">Статус обновляется автоматически, пока задача выполняется.</p>
+{% if jobs %}
+  <div class="stack-list">
+    {% for job in jobs %}
+      <section class="card" data-job-id="{{ job.id }}">
+        <h2>{{ job.name }} <code>{{ job.id }}</code> <span class="badge status-{{ job.status }}" data-job-status>{{ job.status }}</span></h2>
+        <p class="muted">{{ job.description }} · создана {{ job.created_at }}{% if job.started_at %} · начата {{ job.started_at }}{% endif %}{% if job.finished_at %} · завершена {{ job.finished_at }}{% endif %}</p>
+        {% if job.error %}<p class="alert error">{{ job.error }}</p>{% endif %}
+        <pre class="job-output" data-job-output>{{ job.output | join("\n") }}</pre>
+      </section>
+    {% endfor %}
+  </div>
+{% else %}
+  <p class="muted">Задач пока нет.</p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Wiki{% endblock %}
+{% block content %}
+<h1>Wiki-карточки и онтология</h1>
+<p class="lead">Черновики создаются только по цитатам из активного индекса. В контекст RAG попадают только проверенные карточки.</p>
+
+{% if state.payload_error %}<div class="alert error">Индекс недоступен: {{ state.payload_error }}</div>{% endif %}
+{% if state.problems %}
+  <div class="alert error">
+    <strong>Ошибки валидации:</strong>
+    <ul>{% for problem in state.problems %}<li>{{ problem }}</li>{% endfor %}</ul>
+  </div>
+{% endif %}
+
+<section class="card">
+  <h2>Создать черновик по термину</h2>
+  <form method="post" action="/admin/wiki/draft" class="grid-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="term">Термин *</label>
+    <input id="term" name="term" type="text" required placeholder="Например: Кислород">
+    <label for="card_id">ID карточки (латиницей, необязательно)</label>
+    <input id="card_id" name="card_id" type="text" pattern="[a-z0-9-]+">
+    <label for="aliases">Синонимы (через запятую)</label>
+    <input id="aliases" name="aliases" type="text">
+    <label for="topic">Тема</label>
+    <input id="topic" name="topic" type="text">
+    <label class="checkbox-row"><input type="checkbox" name="replace" value="1"> Заменить существующую карточку (включая проверенную)</label>
+    <div class="form-actions">
+      <button type="submit" class="primary-button">Сгенерировать черновик</button>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Список карточек</h2>
+  {% if state.cards %}
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead><tr><th>ID</th><th>Название</th><th>Статус</th><th>Страницы</th><th>URI</th><th>Проверка</th></tr></thead>
+        <tbody>
+          {% for card in state.cards %}
+            <tr>
+              <td><a href="/admin/wiki/{{ card.id | urlencode }}">{{ card.id }}</a></td>
+              <td>{{ card.title }}</td>
+              <td><span class="badge status-{{ card.status }}">{{ card.status }}</span></td>
+              <td>{{ card.source_pages | join(", ") }}</td>
+              <td>{{ card.ontology_uris | length }}</td>
+              <td>
+                {% if card.id in state.stale %}
+                  <span class="badge status-failed">устарело</span>
+                  <small>{{ state.stale[card.id] | join("; ") }}</small>
+                {% elif card.status == "verified" %}
+                  <span class="badge status-succeeded">актуально</span>
+                {% else %}
+                  <span class="muted">черновик</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted">Карточек пока нет.</p>
+  {% endif %}
+</section>
+{% endblock %}
