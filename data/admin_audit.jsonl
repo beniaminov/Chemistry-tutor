@@ -1,0 +1,1 @@
+{"timestamp": "2026-12-22T18:53:24+00:00", "action": "llm_settings_update", "actor": "admin", "details": {"provider": "opencode", "model": "deepseek-v4.1-flash-free", "api_key_masked": "", "base_url": "", "timeout_seconds": 12.0, "key_cleared": false}}

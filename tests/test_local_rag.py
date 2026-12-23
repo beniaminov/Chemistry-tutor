@@ -434,6 +434,15 @@ class OntologyTests(unittest.TestCase):
         self.assertIn(ATOM_URI, expansion["uris"])
         self.assertIn(ATOM_URI, ontology.link_text("Атом — это частица вещества."))
 
+    def test_compound_inference_requires_formation_context(self):
+        ontology = ontology_module.load_ontology()
+
+        comparison = ontology.expand_query("Сравни натрий и хлор")
+        formation = ontology.expand_query("Какое соединение образуется из натрия и хлора?")
+
+        self.assertEqual(comparison["inferred_uris"], [])
+        self.assertGreater(len(formation["inferred_uris"]), 0)
+
     def test_validate_uris_filters_unknown(self):
         unknown = "http://example.org/chemistry#NotARealConcept"
         self.assertEqual(
@@ -443,6 +452,23 @@ class OntologyTests(unittest.TestCase):
 
 
 class RetrievalTests(unittest.TestCase):
+    def test_expected_chunks_canonicalize_formula_ocr_variants(self):
+        payload = {
+            "chunk_id": "naoh-page91",
+            "page": 91,
+            "text": "Гидроксид натрия имеет формулу NaOH.",
+        }
+        question = {
+            "id": "f26",
+            "expected_pages": [91],
+            "evidence_terms": ["гидроксид натрия", "МаОН"],
+        }
+
+        self.assertEqual(
+            eval_retrieval.resolve_expected_chunks(question, [payload]),
+            ["naoh-page91"],
+        )
+
     def test_lexical_index_corrects_typo_and_prepares_query(self):
         payload = rag.make_payload(
             "Валентность — это свойство атомов одного химического элемента.",

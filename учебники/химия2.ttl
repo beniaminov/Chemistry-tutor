@@ -1487,6 +1487,11 @@ skos:note rdf:type owl:AnnotationProperty .
                              :Na ;
       :hasLattice :IonicLattice ;
       rdfs:label "Хлорид натрия"@ru ;
+      skos:altLabel "Поваренная соль"@ru ,
+                    "Пищевая соль"@ru ,
+                    "Столовая соль"@ru ,
+                    "Каменная соль"@ru ,
+                    "Морская соль"@ru ;
       skos:note "Δχ = 2,1 → ионная связь, ионный кристалл." .
 
 

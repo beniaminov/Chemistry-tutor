@@ -163,6 +163,13 @@ CANONICAL_FORMULA_KEYS = {f.upper(): f for f in CANONICAL_FORMULAS}
 FORMULA_TEXT_FIXES: list[tuple[re.Pattern[str], str]] = [
     # Equations / formulas with reliably observed OCR variants on key pages.
     (re.compile(r"2\s*H[,.]\s*0\s*=\s*O\.?T\s*\+\s*2\s*H[,.]\s*0"), "2H2O2 = O2↑ + 2H2O"),
+    # Page 73: combustion of hydrogen; OCR reads H2 as H» and H2O as H,0.
+    (
+        re.compile(
+            r"2\s*H[»›]\s*\+\s*O2\s*=\s*2\s*H[,.]?\s*[0О](?![A-Za-zА-Яа-яЁё0-9])"
+        ),
+        "2H2 + O2 = 2H2O",
+    ),
     (re.compile(r"Zn\s*\+\s*2\s*[НH]С[1l]\s*=\s*ZnC[l1]y\s*\+\s*Ho?T"), "Zn + 2HCl = ZnCl2 + H2↑"),
     (re.compile(r"P20;?\s*\+\s*З?3?\s*[НH]2[ОO]\s*=\s*2\s*[HН]3[PР]0[,;]?4"), "P2O5 + 3H2O = 2H3PO4"),
     (re.compile(r"CaO\s*\+\s*[HН]2?[,.]?\s*[0ОO]\s*=\s*Ca\(OH\)2?"), "CaO + H2O = Ca(OH)2"),

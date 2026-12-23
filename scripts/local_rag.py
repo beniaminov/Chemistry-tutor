@@ -1091,7 +1091,7 @@ class LexicalIndex:
     def __init__(self, payloads: list[dict]):
         self.payloads = payloads
         self.tokens = [
-            tokenize_ru(payload.get("search_text") or payload["text"])
+            tokenize_ru(self._search_text(payload))
             for payload in payloads
         ]
         self.bm25 = BM25Okapi(self.tokens)
@@ -1099,6 +1099,14 @@ class LexicalIndex:
         self.by_length: dict[int, set[str]] = defaultdict(set)
         for token in self.vocabulary:
             self.by_length[len(token)].add(token)
+
+    @staticmethod
+    def _search_text(payload: dict) -> str:
+        text = canonicalize_formulas(payload["text"])
+        if text != payload["text"]:
+            heading = payload.get("heading") or ""
+            return normalize_search_text(f"{heading}\n{text}".strip())
+        return payload.get("search_text") or payload["text"]
 
     def find_correction(self, token: str) -> str | None:
         if token in self.vocabulary or not re.fullmatch(r"[а-я]+", token):
@@ -1209,7 +1217,7 @@ def prepare_query(
         "question": question,
         "corrected_question": corrected_question,
         "dense_query": dense_query,
-        "rerank_query": corrected_question,
+        "rerank_query": dense_query,
         "bm25_tokens": bm25_tokens,
         "ontology_uris": expansion["uris"],
         "ontology_labels": expansion["labels"],

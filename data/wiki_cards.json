@@ -216,6 +216,91 @@
           "rechecked_at": "2026-12-22T07:44:32+00:00"
         }
       ]
+    },
+    {
+      "id": "azotnaya-kislota",
+      "title": "Азотная кислота",
+      "aliases": [
+        "Азотная кислота"
+      ],
+      "definition": "P обычных условиях жидкостями являются вода, ртуть, этиловый спирт, азотная кислота, ацетон.",
+      "source_pages": [
+        17
+      ],
+      "quote": "P обычных условиях жидкостями являются вода, ртуть, этиловый спирт, азотная кислота, ацетон.",
+      "ontology_uris": [
+        "http://example.org/chemistry#Acid",
+        "http://example.org/chemistry#CH3COCH3",
+        "http://example.org/chemistry#Hg"
+      ],
+      "status": "draft",
+      "verified_by": "",
+      "verified_at": "",
+      "topic": "",
+      "notes": "Черновик сгенерирован из активного индекса; требуется проверка администратором.",
+      "ontology_links": [
+        {
+          "uri": "http://example.org/chemistry#Acid",
+          "label": "Кислота",
+          "source": "ontology",
+          "ontology_file": "учебники\\химия2.ttl",
+          "ontology_sha256": "26ce134a6c214d662ad90d44ae5997ea10c8f1921276ef833dd685dfb6cce92d",
+          "linked_by": "admin",
+          "linked_at": "2026-12-22T18:58:30+00:00",
+          "provenance": {
+            "relation": "wiki_concept_link",
+            "ontology_uri": "http://example.org/chemistry#Acid",
+            "ontology_file": "учебники\\химия2.ttl",
+            "ontology_sha256": "26ce134a6c214d662ad90d44ae5997ea10c8f1921276ef833dd685dfb6cce92d",
+            "linked_by": "admin",
+            "linked_at": "2026-12-22T18:58:30+00:00"
+          }
+        },
+        {
+          "uri": "http://example.org/chemistry#CH3COCH3",
+          "label": "Диметилкетон (ацетон)",
+          "source": "ontology",
+          "ontology_file": "учебники\\химия2.ttl",
+          "ontology_sha256": "26ce134a6c214d662ad90d44ae5997ea10c8f1921276ef833dd685dfb6cce92d",
+          "linked_by": "admin",
+          "linked_at": "2026-12-22T18:58:30+00:00",
+          "provenance": {
+            "relation": "wiki_concept_link",
+            "ontology_uri": "http://example.org/chemistry#CH3COCH3",
+            "ontology_file": "учебники\\химия2.ttl",
+            "ontology_sha256": "26ce134a6c214d662ad90d44ae5997ea10c8f1921276ef833dd685dfb6cce92d",
+            "linked_by": "admin",
+            "linked_at": "2026-12-22T18:58:30+00:00"
+          }
+        },
+        {
+          "uri": "http://example.org/chemistry#Hg",
+          "label": "Ртуть",
+          "source": "ontology",
+          "ontology_file": "учебники\\химия2.ttl",
+          "ontology_sha256": "26ce134a6c214d662ad90d44ae5997ea10c8f1921276ef833dd685dfb6cce92d",
+          "linked_by": "admin",
+          "linked_at": "2026-12-22T18:58:30+00:00",
+          "provenance": {
+            "relation": "wiki_concept_link",
+            "ontology_uri": "http://example.org/chemistry#Hg",
+            "ontology_file": "учебники\\химия2.ttl",
+            "ontology_sha256": "26ce134a6c214d662ad90d44ae5997ea10c8f1921276ef833dd685dfb6cce92d",
+            "linked_by": "admin",
+            "linked_at": "2026-12-22T18:58:30+00:00"
+          }
+        }
+      ],
+      "provenance": {
+        "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
+        "ontology_sha256": "26ce134a6c214d662ad90d44ae5997ea10c8f1921276ef833dd685dfb6cce92d",
+        "collection": "chemistry_grade8_e37c832064de",
+        "index_signature": "e37c832064de1fc0ea827fe0b0dd53a8214eb5281ae1baa2a75e7b5a80d36d35",
+        "quote_sha256": "94f13f0bee1d2b3fd1e55b14195618828f003e0f74f20b48882223b0d07a6dc2",
+        "captured_by": "admin",
+        "captured_at": "2026-12-22T18:58:30+00:00",
+        "source_page": 17
+      }
     }
   ]
 }

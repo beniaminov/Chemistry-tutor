@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 import scripts.local_rag as rag  # noqa: E402
+import scripts.text_processing as text_processing  # noqa: E402
 
 
 MODES = ("dense", "bm25", "hybrid", "hybrid_1to1", "hybrid_rerank")
@@ -70,7 +71,10 @@ def resolve_expected_chunks(question: dict, payloads: list[dict]) -> list[str]:
     pages = set(question["expected_pages"])
     if not pages:
         return []
-    terms = [term.lower() for term in question["evidence_terms"]]
+    terms = [
+        text_processing.canonicalize_formulas(term).lower()
+        for term in question["evidence_terms"]
+    ]
     if not terms:
         raise ValueError(
             f"{question['id']}: expected_pages given but evidence_terms is empty."
@@ -79,7 +83,11 @@ def resolve_expected_chunks(question: dict, payloads: list[dict]) -> list[str]:
         payload["chunk_id"]
         for payload in payloads
         if payload["page"] in pages
-        and any(term in payload["text"].lower() for term in terms)
+        and any(
+            term
+            in text_processing.canonicalize_formulas(payload["text"]).lower()
+            for term in terms
+        )
     ]
     if not chunks:
         raise ValueError(

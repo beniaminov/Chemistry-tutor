@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import re
 from dataclasses import dataclass
+from itertools import combinations
 from pathlib import Path
 
 from rdflib import Graph, Literal, Namespace, RDF, RDFS, URIRef
@@ -36,6 +37,8 @@ class OntologyEntry:
     definition: str
     note: str
     types: tuple[str, ...]
+    alt_labels: tuple[str, ...] = ()
+    constituent_elements: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -87,8 +90,9 @@ class OntologyIndex:
         self.entries = entries
         self.by_uri = {entry.uri: entry for entry in entries}
         self._aliases: list[tuple[tuple[str, ...], str, OntologyEntry]] = []
+        self._compounds_by_elements: dict[frozenset[str], list[OntologyEntry]] = {}
         for entry in entries:
-            for label in entry.labels:
+            for label in (*entry.labels, *entry.alt_labels):
                 for variant in _alias_variants(label):
                     alias = _lemma_sequence(variant)
                     if alias:
@@ -101,6 +105,9 @@ class OntologyIndex:
                 alias = _lemma_sequence(local)
                 if alias:
                     self._aliases.append((alias, local, entry))
+            if len(entry.constituent_elements) >= 2:
+                key = frozenset(entry.constituent_elements)
+                self._compounds_by_elements.setdefault(key, []).append(entry)
         # Longer, more specific aliases win when matching.
         self._aliases.sort(key=lambda item: (-len(item[0]), -len(item[1])))
 
@@ -141,8 +148,49 @@ class OntologyIndex:
     def link_text(self, text: str, max_uris: int = 12) -> list[str]:
         return sorted(match.uri for match in self.match_text(text, max_uris))
 
+    def infer_compounds(
+        self, question: str, matches: list[OntologyMatch] | None = None
+    ) -> list[OntologyMatch]:
+        """Resolve a binary compound only in a formation/composition context."""
+        if matches is None:
+            matches = self.match_text(question, max_matches=8)
+        compound_context = re.compile(
+            r"(?ix)"
+            r"образует|образуется|образован|образовани|получ|реагир|реакц|"
+            r"взаимодейств|соединени|состоит из|из каких элементов"
+        )
+        if not compound_context.search(question):
+            return []
+        element_uris: list[str] = []
+        seen_uris = {match.uri for match in matches}
+        for match in matches:
+            entry = self.by_uri.get(match.uri)
+            if entry is None:
+                continue
+            if str(CHEM.ChemicalElement) in entry.types:
+                element_uris.append(entry.uri)
+        inferred: list[OntologyMatch] = []
+        for left, right in combinations(sorted(set(element_uris)), 2):
+            for entry in self._compounds_by_elements.get(frozenset((left, right)), ()):
+                if entry.uri in seen_uris:
+                    continue
+                seen_uris.add(entry.uri)
+                inferred.append(
+                    OntologyMatch(
+                        uri=entry.uri,
+                        label=entry.labels[0] if entry.labels else entry.local_name,
+                        matched_alias="",
+                        definition=entry.definition,
+                        note=entry.note,
+                    )
+                )
+        return inferred
+
     def expand_query(self, question: str) -> dict:
         matches = self.match_text(question, max_matches=5)
+        inferred = self.infer_compounds(question, matches)
+        if inferred:
+            matches = list(matches) + inferred[: max(0, 6 - len(matches))]
         terms: list[str] = []
         labels: list[str] = []
         uris: list[str] = []
@@ -164,6 +212,7 @@ class OntologyIndex:
             "labels": labels,
             "terms": terms,
             "matches": matches,
+            "inferred_uris": [match.uri for match in inferred],
         }
 
     def uri_for_label(self, label: str) -> str | None:
@@ -226,6 +275,18 @@ def load_ontology(path: str | Path | None = None) -> OntologyIndex:
         )
         if not labels:
             continue
+        alt_labels = tuple(
+            str(label)
+            for label in graph.objects(subject, SKOS.altLabel)
+            if str(label).strip()
+        )
+        constituent_elements = tuple(
+            sorted(
+                str(value)
+                for value in graph.objects(subject, CHEM.hasConstituentElement)
+                if isinstance(value, URIRef)
+            )
+        )
         definition = next(
             (str(value) for value in graph.objects(subject, SKOS.definition)),
             "",
@@ -244,6 +305,8 @@ def load_ontology(path: str | Path | None = None) -> OntologyIndex:
                 definition=definition,
                 note=note,
                 types=types,
+                alt_labels=alt_labels,
+                constituent_elements=constituent_elements,
             )
         )
     entries.sort(key=lambda entry: entry.uri)
