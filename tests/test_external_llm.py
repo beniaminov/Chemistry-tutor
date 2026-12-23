@@ -317,7 +317,8 @@ class ExternalGenerationIntegrationTests(unittest.TestCase):
         result = rag.generate_answer(ATOM_QUESTION, make_chunks(), llm=fake)
         self.assertEqual(result["status"], "answered")
         self.assertEqual(result["pages"], [1])
-        self.assertEqual(result["backend"], "external:test/model")
+        self.assertEqual(result["backend"], "deterministic")
+        self.assertEqual(result["llm_backend"], "external:test/model")
         self.assertTrue(result["fallback"])
         self.assertIn(ATOM_DEFINITION, result["answer"])
         self.assertEqual(len(fake.calls), 2)
@@ -329,9 +330,47 @@ class ExternalGenerationIntegrationTests(unittest.TestCase):
         result = rag.generate_answer(ATOM_QUESTION, make_chunks(), llm=fake)
         self.assertEqual(result["status"], "answered")
         self.assertEqual(result["pages"], [1])
+        self.assertEqual(result["backend"], "deterministic")
         self.assertTrue(result["fallback"])
         self.assertIn(ATOM_DEFINITION, result["answer"])
         self.assertEqual(len(fake.calls), 1)
+
+    def test_generate_answer_with_local_disabled_uses_validated_quotes(self):
+        with patch.object(
+            rag,
+            "_load_llm",
+            side_effect=AssertionError("local LLM must not be loaded"),
+        ):
+            result = rag.generate_answer(
+                ATOM_QUESTION, make_chunks(), allow_local_llm=False
+            )
+        self.assertEqual(result["status"], "answered")
+        self.assertEqual(result["backend"], "deterministic")
+        self.assertEqual(result["llm_backend"], "none")
+        self.assertTrue(result["fallback"])
+        self.assertIn(ATOM_DEFINITION, result["answer"])
+
+    def test_web_path_without_external_llm_does_not_load_qwen(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            config = web_app.WebConfig(
+                external_llm_path=Path(temp_dir) / "missing.json"
+            )
+            fake_model = type("FakeModel", (), {"max_seq_length": 0})()
+            with (
+                patch.dict(os.environ, clear_llm_env()),
+                patch.object(rag, "load_embeddings", return_value=fake_model),
+                patch.object(rag, "retrieve_context", return_value=make_chunks()),
+                patch.object(
+                    rag,
+                    "_load_llm",
+                    side_effect=AssertionError("local LLM must not be loaded"),
+                ),
+            ):
+                result = web_app.local_rag_question(ATOM_QUESTION, config=config)
+        self.assertEqual(result["status"], "answered")
+        self.assertEqual(result["backend"], "deterministic")
+        self.assertEqual(result["llm_backend"], "none")
+        self.assertTrue(result["fallback"])
 
     def test_local_rag_question_uses_external_factory_and_caches_models(self):
         fake_llm = FakeExternalClient(

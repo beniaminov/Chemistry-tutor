@@ -1,3 +1,4 @@
+import copy
 import hashlib
 import json
 import tempfile
@@ -418,6 +419,12 @@ class TextProcessingTests(unittest.TestCase):
         cleaned = text_processing.clean_ocr_text(raw)
         self.assertIn("4P + 5O2 = 2P2O5", cleaned)
 
+    def test_clean_ocr_fixes_page_73_hydrogen_combustion(self):
+        raw = "Водород горит в кислороде: 2H» + O2 = 2H,0 (рис. 56)."
+        cleaned = text_processing.clean_ocr_text(raw)
+        self.assertIn("2H2 + O2 = 2H2O", cleaned)
+        self.assertNotIn("2H»", cleaned)
+
     def test_tokenize_ru_lemmatizes_and_normalizes(self):
         tokens = text_processing.tokenize_ru("Что такое валентность? H2S04")
         self.assertIn("валентность", tokens)
@@ -442,6 +449,15 @@ class OntologyTests(unittest.TestCase):
 
         self.assertEqual(comparison["inferred_uris"], [])
         self.assertGreater(len(formation["inferred_uris"]), 0)
+
+    def test_juxtaposed_element_pair_infers_compound(self):
+        ontology = ontology_module.load_ontology()
+
+        juxtaposed = ontology.expand_query("натрий хлор")
+        separate = ontology.expand_query("натрий и хлор")
+
+        self.assertIn("http://example.org/chemistry#NaCl", juxtaposed["inferred_uris"])
+        self.assertEqual(separate["inferred_uris"], [])
 
     def test_validate_uris_filters_unknown(self):
         unknown = "http://example.org/chemistry#NotARealConcept"
@@ -521,6 +537,71 @@ class RetrievalTests(unittest.TestCase):
         self.assertIn("naoh", info["bm25_tokens"])
         self.assertIn("NaOH", info["dense_query"])
         self.assertIn("NaOH", info["ontology_formulas"])
+        self.assertEqual(info["rerank_query"], info["corrected_question"])
+        self.assertTrue(info["formula_focus"])
+
+    def test_prepare_query_uses_content_terms_and_strips_coefficients(self):
+        payloads = [
+            {
+                "chunk_id": "p73",
+                "page": 73,
+                "chunk_type": "definition",
+                "text": "Водород горит в кислороде:\n2H2 + O2 = 2H2O",
+            },
+            {
+                "chunk_id": "p51",
+                "page": 51,
+                "chunk_type": "formula",
+                "text": (
+                    "В результате должно получиться следующее химическое "
+                    "уравнение: P2O5 + 3H2O = 2H3PO4"
+                ),
+            },
+            {
+                "chunk_id": "p86",
+                "page": 86,
+                "chunk_type": "formula",
+                "text": "Запишите уравнение: 2H2O2 = O2↑ + 2H2O",
+            },
+        ]
+        lexical_index = rag.build_lexical_index(payloads)
+        ontology = ontology_module.load_ontology()
+        info = rag.prepare_query(
+            "Написать формулу реакции кислорода и водорода.",
+            lexical_index,
+            ontology,
+        )
+        self.assertNotIn("написать", info["bm25_tokens"])
+        self.assertNotIn("реакция", info["bm25_tokens"])
+        self.assertIn("h2", info["bm25_tokens"])
+        order = rag.bm25_candidates(
+            "Написать формулу реакции кислорода и водорода.",
+            payloads,
+            lexical_index=lexical_index,
+            query_info=info,
+            ontology=ontology,
+        )
+        self.assertEqual(payloads[order[0]]["page"], 73)
+
+    def test_fuse_rrf_promotes_full_formula_coverage(self):
+        payloads = [
+            {"chunk_id": "equation", "page": 73, "text": "2H2 + O2 = 2H2O"},
+            {"chunk_id": "other", "page": 51, "text": "P2O5 + 3H2O = 2H3PO4"},
+        ]
+        dense = [
+            SimpleNamespace(payload=payloads[1], score=0.9),
+            SimpleNamespace(payload=payloads[0], score=0.8),
+        ]
+        fused = rag.fuse_rrf(
+            dense,
+            payloads,
+            [1, 0],
+            dense_weight=4.0,
+            bm25_weight=1.0,
+            query_formulas=["O2", "H2", "H2O"],
+            formula_boost=rag.FORMULA_COVERAGE_BOOST,
+        )
+        self.assertEqual(fused[0]["chunk_id"], "equation")
 
     def test_fuse_rrf_weights_dense_higher(self):
         payloads = [
@@ -671,6 +752,92 @@ class RetrievalTests(unittest.TestCase):
         self.assertEqual(evidence["quotes"][0]["page"], 51)
         self.assertIn("4P + 5O2 = 2P2O5", evidence["quotes"][0]["text"])
 
+    def test_select_evidence_quotes_prefers_page_73_over_page_86(self):
+        chunks = [
+            {
+                "page": 73,
+                "chunk_id": "chunk-73",
+                "chunk_type": "formula",
+                "text": (
+                    "Водород горит в кислороде: 2H2 + O2 = 2H2O (рис. 56)."
+                ),
+            },
+            {
+                "page": 86,
+                "chunk_id": "chunk-86",
+                "chunk_type": "text",
+                "text": (
+                    "Запишите уравнение разложения пероксида водорода: "
+                    "2H2O2 = O2↑ + 2H2O."
+                ),
+            },
+        ]
+        evidence = rag.select_evidence_quotes(
+            "Написать формулу реакции кислорода и водорода.", chunks
+        )
+        self.assertEqual(evidence["status"], "answered")
+        self.assertEqual(evidence["quotes"][0]["page"], 73)
+        self.assertIn("2H2 + O2 = 2H2O", evidence["quotes"][0]["text"])
+        self.assertNotIn(86, [quote["page"] for quote in evidence["quotes"]])
+
+    def test_select_evidence_quotes_prefers_clean_equation_line(self):
+        chunks = [
+            {
+                "page": 51,
+                "chunk_id": "chunk-51",
+                "chunk_type": "formula",
+                "text": (
+                    "В результате должно получиться следующее химическое "
+                    "уравнение: P2O5 + 3H2O = 2H3PO4"
+                ),
+            },
+            {
+                "page": 73,
+                "chunk_id": "chunk-73",
+                "chunk_type": "definition",
+                "text": (
+                    "AMGTOTY модействие водорода с кислородом сопровождается "
+                    "выделением большого количества теплоты, а значит, водород "
+                    "может использоваться в качестве топлива:\n"
+                    "2H2 + O2 = 2H2O\n"
+                    "Реакция горения лежит в основе водородной резки и сварки "
+                    "металлов (рис. 56)."
+                ),
+            },
+        ]
+        evidence = rag.select_evidence_quotes(
+            "Написать формулу реакции кислорода и водорода.", chunks
+        )
+        self.assertEqual(evidence["status"], "answered")
+        self.assertEqual(evidence["quotes"][0]["page"], 73)
+        self.assertEqual(evidence["quotes"][0]["text"], "2H2 + O2 = 2H2O")
+
+    def test_split_sentences_keeps_figure_reference(self):
+        sentences = rag._split_sentences(
+            "Водород горит в кислороде (рис. 56). Далее описан пероксид водорода."
+        )
+        self.assertEqual(len(sentences), 2)
+        self.assertIn("(рис. 56).", sentences[0])
+        self.assertIn("пероксид", sentences[1])
+
+    def test_select_evidence_quotes_prefers_salt_page_78(self):
+        chunks = [
+            {
+                "page": 79,
+                "chunk_id": "chunk-79",
+                "text": "Соли — это сложные вещества, состоящие из ионов металла и кислотного остатка.",
+            },
+            {
+                "page": 78,
+                "chunk_id": "chunk-78",
+                "text": "Поваренная соль (NaCl) — это хлорид натрия, используемый в быту.",
+            },
+        ]
+        evidence = rag.select_evidence_quotes("Что такое поваренная соль?", chunks)
+        self.assertEqual(evidence["status"], "answered")
+        self.assertEqual(evidence["quotes"][0]["page"], 78)
+        self.assertIn("Поваренная соль", evidence["quotes"][0]["text"])
+
     def test_build_context_uses_relevant_excerpts_and_keeps_five_fragments(self):
         long_chunk = {
             "page": 133,
@@ -731,6 +898,35 @@ class WikiTests(unittest.TestCase):
         self.assertEqual(
             wiki.match_verified_cards("Что такое серная кислота?", ontology), []
         )
+
+    def test_stale_provenance_card_is_not_matched(self):
+        ontology = ontology_module.load_ontology()
+        current_sha = ontology_module.ontology_sha256()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp_path = Path(temp_dir) / "wiki_cards.json"
+            card = copy.deepcopy(
+                next(card for card in wiki.load_wiki_cards() if card["id"] == "atom")
+            )
+            card["provenance"] = {
+                **(card.get("provenance") or {}),
+                "ontology_sha256": "0" * 64,
+                "quote_sha256": wiki.quote_sha256(card["quote"]),
+            }
+            wiki.save_wiki_cards([card], temp_path)
+            with patch.object(wiki, "WIKI_PATH", temp_path):
+                self.assertEqual(
+                    wiki.match_verified_cards("Что такое атом?", ontology), []
+                )
+                card["provenance"]["ontology_sha256"] = current_sha
+                card["quote"] = card["quote"] + " Изменённая цитата."
+                wiki.save_wiki_cards([card], temp_path)
+                self.assertEqual(
+                    wiki.match_verified_cards("Что такое атом?", ontology), []
+                )
+                card["provenance"]["quote_sha256"] = wiki.quote_sha256(card["quote"])
+                wiki.save_wiki_cards([card], temp_path)
+                matches = wiki.match_verified_cards("Что такое атом?", ontology)
+                self.assertEqual(matches[0]["id"], "atom")
 
     def test_validate_card_against_payloads(self):
         card = next(

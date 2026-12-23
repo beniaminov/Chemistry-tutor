@@ -75,6 +75,13 @@
     if (typeof data.elapsed_seconds === "number") {
       parts.push("Время: " + data.elapsed_seconds + " с");
     }
+    if (data.fallback) {
+      parts.push(
+        data.llm_backend && data.llm_backend !== "none"
+          ? "Резервный режим: внешняя LLM не ответила, ответ собран из проверенных цитат"
+          : "Резервный режим: детерминированный ответ по проверенным цитатам (внешняя LLM не настроена)"
+      );
+    }
     parts.forEach(function (part, index) {
       if (index > 0) {
         node.appendChild(document.createTextNode(" · "));
@@ -127,7 +134,7 @@
         return;
       }
       button.disabled = true;
-      statusNode.textContent = "Идёт поиск по учебнику и локальная генерация ответа… Это может занять до 1–2 минут.";
+      statusNode.textContent = "Идёт поиск по учебнику и подготовка ответа…";
       panel.hidden = true;
 
       fetch("/api/ask", {

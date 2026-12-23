@@ -64,6 +64,19 @@ def _lemma_sequence(text: str) -> tuple[str, ...]:
     return tuple(result)
 
 
+def _raw_lemma_tokens(text: str) -> tuple[str, ...]:
+    """Tokenize without dropping stopwords, so "натрий и хлор" stays separate."""
+    value = canonicalize_formulas(text)
+    value = normalize_yo(value).lower()
+    tokens = re.findall(r"[a-zа-я0-9]+", value)
+    result = []
+    for token in tokens:
+        if re.search(r"[а-я]", token) and not re.search(r"\d", token):
+            token = lemmatize_token(token)
+        result.append(token)
+    return tuple(result)
+
+
 def _alias_variants(label: str) -> list[str]:
     variants = [label.strip()]
     # "Атомная (ковалентная) связь" -> add both "атомная связь" and
@@ -148,10 +161,50 @@ class OntologyIndex:
     def link_text(self, text: str, max_uris: int = 12) -> list[str]:
         return sorted(match.uri for match in self.match_text(text, max_uris))
 
+    def _element_positions(
+        self, question: str, element_uris: list[str]
+    ) -> dict[str, list[tuple[int, int]]]:
+        raw = _raw_lemma_tokens(question)
+        positions: dict[str, list[tuple[int, int]]] = {}
+        for uri in element_uris:
+            entry = self.by_uri.get(uri)
+            if entry is None:
+                continue
+            found: list[tuple[int, int]] = []
+            for label in (*entry.labels, *entry.alt_labels):
+                for variant in _alias_variants(label):
+                    alias = _lemma_sequence(variant)
+                    width = len(alias)
+                    if not width:
+                        continue
+                    for start in range(0, len(raw) - width + 1):
+                        if raw[start : start + width] == alias:
+                            found.append((start, start + width))
+            if found:
+                positions[uri] = found
+        return positions
+
+    @staticmethod
+    def _has_adjacent_pair(
+        positions: dict[str, list[tuple[int, int]]]
+    ) -> bool:
+        items = list(positions.items())
+        for index, (left_uri, left_spans) in enumerate(items):
+            for right_uri, right_spans in items[index + 1 :]:
+                for _left_start, left_end in left_spans:
+                    for right_start, _right_end in right_spans:
+                        if left_end == right_start:
+                            return True
+                for right_start, right_end in right_spans:
+                    for left_start, _left_end in left_spans:
+                        if right_end == left_start:
+                            return True
+        return False
+
     def infer_compounds(
         self, question: str, matches: list[OntologyMatch] | None = None
     ) -> list[OntologyMatch]:
-        """Resolve a binary compound only in a formation/composition context."""
+        """Resolve a binary compound in formation context or from a bare pair."""
         if matches is None:
             matches = self.match_text(question, max_matches=8)
         compound_context = re.compile(
@@ -159,8 +212,28 @@ class OntologyIndex:
             r"образует|образуется|образован|образовани|получ|реагир|реакц|"
             r"взаимодейств|соединени|состоит из|из каких элементов"
         )
-        if not compound_context.search(question):
-            return []
+        comparison_context = re.compile(
+            r"(?ix)сравн|отлич|различ|свойств|строени|атом|молекул"
+        )
+        has_formation_context = bool(compound_context.search(question))
+        if not has_formation_context:
+            if comparison_context.search(question):
+                return []
+            # "натрий хлор" is a juxtaposed element pair and means the
+            # compound NaCl; "натрий и хлор" keeps the elements separate.
+            element_uris_for_positions = [
+                match.uri
+                for match in matches
+                if (
+                    (entry := self.by_uri.get(match.uri)) is not None
+                    and str(CHEM.ChemicalElement) in entry.types
+                )
+            ]
+            positions = self._element_positions(
+                question, element_uris_for_positions
+            )
+            if not self._has_adjacent_pair(positions):
+                return []
         element_uris: list[str] = []
         seen_uris = {match.uri for match in matches}
         for match in matches:

@@ -399,6 +399,22 @@ def _question_targets_concept(question: str) -> bool:
     return len(tokens) <= 2
 
 
+def _card_is_current(card: dict, ontology_sha: str) -> bool:
+    """Reject verified cards whose ontology snapshot or quote is stale."""
+    provenance = card.get("provenance")
+    if not isinstance(provenance, dict) or not provenance:
+        # Legacy cards are surfaced by wiki_admin stale/validate; do not hide
+        # them silently at query time until an administrator rechecks them.
+        return True
+    old_ontology = str(provenance.get("ontology_sha256") or "")
+    if old_ontology and ontology_sha and old_ontology != ontology_sha:
+        return False
+    stored_quote = str(provenance.get("quote_sha256") or "")
+    if stored_quote and stored_quote != quote_sha256(card.get("quote", "")):
+        return False
+    return True
+
+
 def match_verified_cards(question: str, ontology=None, limit: int = 1) -> list[dict]:
     """Return verified cards whose aliases match the question's main concept."""
     if ontology is None:
@@ -406,6 +422,7 @@ def match_verified_cards(question: str, ontology=None, limit: int = 1) -> list[d
     if not _question_targets_concept(question):
         return []
     cards = load_wiki_cards()
+    current_ontology_sha = ontology_sha256()
     question_tokens = _lemma_tokens(question)
     if not question_tokens:
         return []
@@ -413,6 +430,8 @@ def match_verified_cards(question: str, ontology=None, limit: int = 1) -> list[d
     scored: list[tuple[int, str, dict]] = []
     for card in cards:
         if card.get("status") != "verified":
+            continue
+        if not _card_is_current(card, current_ontology_sha):
             continue
         candidates = [card["title"], *card.get("aliases", [])]
         best = 0

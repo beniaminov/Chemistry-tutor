@@ -64,7 +64,7 @@ MAX_CHUNK_TOKENS = 420
 CHUNK_WORDS = 140
 CHUNK_OVERLAP_WORDS = 25
 CHUNKER_VERSION = 2
-NORMALIZATION_VERSION = 2
+NORMALIZATION_VERSION = 3
 OCR_DPI = 300
 OCR_PSM = "3"
 OCR_LANGUAGES = "rus+eng"
@@ -95,6 +95,115 @@ MAX_TOTAL_CONTEXT_CHARS = 12000
 MAX_EXCERPT_CHARS = 600
 MAX_EXCERPT_SENTENCES = 3
 MAX_EVIDENCE_QUOTES = 3
+# Question words that describe the task but are not evidence of a substance.
+GENERIC_QUERY_TERMS = frozenset(
+    {
+        "написать",
+        "напишите",
+        "записать",
+        "запишите",
+        "записывать",
+        "формула",
+        "формулу",
+        "формулы",
+        "формуле",
+        "формулах",
+        "реакция",
+        "реакции",
+        "реакцию",
+        "реакцией",
+        "реакциях",
+        "уравнение",
+        "уравнения",
+        "уравнению",
+        "уравнением",
+        "химический",
+        "химическая",
+        "химическое",
+        "химические",
+        "химических",
+        "вещество",
+        "вещества",
+        "веществе",
+        "веществом",
+        "веществ",
+        "объяснить",
+        "объясните",
+        "объяснение",
+        "назвать",
+        "назовите",
+        "название",
+        "пример",
+        "примеры",
+        "примером",
+        "коэффициент",
+        "коэффициенты",
+        "коэффициента",
+        "коэффициентов",
+        "коэффициентами",
+        "показать",
+        "покажите",
+        "определить",
+        "определите",
+        "дать",
+        "дайте",
+        "ответ",
+        "ответьте",
+        "простой",
+        "простое",
+        "простого",
+        "простым",
+        "сложный",
+        "сложное",
+        "сложного",
+        "образование",
+        "образования",
+        "взаимодействие",
+        "взаимодействия",
+        "взаимодействием",
+        "горение",
+        "горения",
+        "горением",
+        "рассчитать",
+        "рассчитайте",
+        "вычислить",
+        "вычислите",
+    }
+)
+_FORMULA_COEFFICIENT_RE = re.compile(r"^\d+([a-z][a-z0-9]*)$")
+_FORMULA_FOCUS_RE = re.compile(r"формул|уравнен|реакц|коэффициент")
+# A small RRF bonus for chunks that contain the ontology formulas requested by
+# a formula/reaction question (e.g. H2, O2, H2O for hydrogen combustion).
+FORMULA_COVERAGE_BOOST = 0.07
+
+
+def _strip_formula_coefficient(token: str) -> str:
+    """Map equation tokens such as 2h2/2h2o to h2/h2o for lexical matching."""
+    match = _FORMULA_COEFFICIENT_RE.fullmatch(token)
+    return match.group(1) if match else token
+
+
+def _formula_tokens(formula: str) -> tuple[str, ...]:
+    return tuple(
+        dict.fromkeys(
+            _strip_formula_coefficient(token)
+            for token in tokenize_ru(formula)
+        )
+    )
+
+
+def _payload_tokens(payload: dict) -> set[str]:
+    text = f"{payload.get('heading', '')}\n{payload.get('text', '')}".strip()
+    return {
+        _strip_formula_coefficient(token)
+        for token in tokenize_ru(canonicalize_formulas(text))
+    }
+
+
+_ABBREVIATION_RE = re.compile(
+    r"\b(?:рис|стр|табл|см|напр|др|проф|акад|гл)\.",
+    re.IGNORECASE,
+)
 DOC_ID = "gabrielyan-chemistry-grade-8-2025"
 CITATION_PAGE_RE = re.compile(r"(?:стр\.?|страница|с\.)\s*(\d+)", re.IGNORECASE)
 REFUSAL_TEXT = (
@@ -1091,7 +1200,7 @@ class LexicalIndex:
     def __init__(self, payloads: list[dict]):
         self.payloads = payloads
         self.tokens = [
-            tokenize_ru(self._search_text(payload))
+            [_strip_formula_coefficient(token) for token in tokenize_ru(self._search_text(payload))]
             for payload in payloads
         ]
         self.bm25 = BM25Okapi(self.tokens)
@@ -1180,7 +1289,11 @@ def prepare_query(
         ontology_terms.extend(tokenize_ru(term))
     for label in expansion["labels"]:
         ontology_terms.extend(tokenize_ru(label))
-    ontology_terms = list(dict.fromkeys(ontology_terms))
+    ontology_terms = [
+        token
+        for token in ontology_terms
+        if token not in GENERIC_QUERY_TERMS
+    ]
     # Ontology URIs such as #NaOH carry formula tokens that are often absent
     # from the Russian label. Add them to both lexical and dense queries.
     ontology_formulas = [
@@ -1195,8 +1308,14 @@ def prepare_query(
     formula_tokens: list[str] = []
     for formula in ontology_formulas:
         formula_tokens.extend(tokenize_ru(formula))
+    content_tokens = [
+        token for token in tokens if token not in GENERIC_QUERY_TERMS
+    ] or tokens
     bm25_tokens = list(
-        dict.fromkeys(tokens + ontology_terms + formula_tokens)
+        dict.fromkeys(
+            _strip_formula_coefficient(token)
+            for token in content_tokens + ontology_terms + formula_tokens
+        )
     )
     corrected_question = (
         _correct_question_surface(question, lexical_index)
@@ -1217,8 +1336,13 @@ def prepare_query(
         "question": question,
         "corrected_question": corrected_question,
         "dense_query": dense_query,
-        "rerank_query": dense_query,
+        # Cross-encoder works best with the natural-language question; ontology
+        # labels/formulas stay in the dense/BM25 queries.
+        "rerank_query": corrected_question,
         "bm25_tokens": bm25_tokens,
+        "formula_focus": bool(
+            _FORMULA_FOCUS_RE.search(normalize_yo(question).lower())
+        ),
         "ontology_uris": expansion["uris"],
         "ontology_labels": expansion["labels"],
         "ontology_terms": expansion["terms"],
@@ -1282,6 +1406,8 @@ def fuse_rrf(
     bm25_weight: float = RRF_BM25_WEIGHT,
     ontology_uris: list[str] | None = None,
     ontology_boost: float = 0.0,
+    query_formulas: list[str] | None = None,
+    formula_boost: float = 0.0,
 ) -> list[dict]:
     fused_scores: dict[str, float] = {}
     dense_scores: dict[str, float] = {}
@@ -1303,6 +1429,23 @@ def fuse_rrf(
             uris = set(payload_by_id[chunk_id].get("ontology_uris", []))
             if uris & ontology_set:
                 fused_scores[chunk_id] = score + ontology_boost
+    if formula_boost and query_formulas:
+        formula_sets = [
+            set(tokens)
+            for tokens in (_formula_tokens(formula) for formula in query_formulas)
+            if tokens
+        ]
+        if formula_sets:
+            token_cache: dict[str, set[str]] = {}
+            for chunk_id in list(fused_scores):
+                tokens = token_cache.get(chunk_id)
+                if tokens is None:
+                    tokens = _payload_tokens(payload_by_id[chunk_id])
+                    token_cache[chunk_id] = tokens
+                covered = sum(1 for required in formula_sets if required <= tokens)
+                if covered:
+                    coverage = covered / len(formula_sets)
+                    fused_scores[chunk_id] += formula_boost * coverage * coverage
 
     ranked_ids = sorted(
         fused_scores,
@@ -1385,6 +1528,12 @@ def rank_candidates(
         payloads,
         lexical_order,
         ontology_uris=query_info["ontology_uris"],
+        query_formulas=(
+            query_info["ontology_formulas"]
+            if query_info.get("formula_focus")
+            else None
+        ),
+        formula_boost=FORMULA_COVERAGE_BOOST,
     )
     result = {
         "dense": [point.payload for point in dense],
@@ -1508,7 +1657,8 @@ def _normalize_ws(text: str) -> str:
 
 
 def _normalize_for_quote(text: str) -> str:
-    value = normalize_yo(text).lower()
+    value = canonicalize_formulas(text)
+    value = normalize_yo(value).lower()
     value = re.sub(r"[–—−]", "-", value)
     value = re.sub(r"[«»“”„]", '"', value)
     return _normalize_ws(value)
@@ -1533,7 +1683,7 @@ def _chunk_text_for_validation(chunk: dict) -> str:
     for quote in chunk.get("quotes", []) or []:
         if isinstance(quote, dict) and quote.get("text"):
             parts.append(str(quote["text"]))
-    return _normalize_ws(" ".join(parts))
+    return _normalize_ws(canonicalize_formulas(" ".join(parts)))
 
 
 def _chunk_text_for_quote_validation(chunk: dict) -> str:
@@ -1591,9 +1741,12 @@ def _filter_conflicting_chunks(
 
 
 def _query_terms(question: str) -> list[str]:
+    """Return content terms, dropping task words such as "написать" or "реакция"."""
     tokens = tokenize_ru(canonicalize_formulas(question), remove_stopwords=True)
     unique: list[str] = []
     for token in tokens:
+        if token in GENERIC_QUERY_TERMS:
+            continue
         if token not in unique:
             unique.append(token)
     return unique
@@ -1615,8 +1768,35 @@ def _split_sentences(text: str) -> list[str]:
     normalized = _normalize_ws(text)
     if not normalized:
         return []
-    parts = re.split(r"(?<=[.!?…])\s+", normalized)
-    return [part.strip() for part in parts if len(part.strip()) >= 12]
+    # Do not split after abbreviations such as "рис. 56" or "стр. 73".
+    protected = _ABBREVIATION_RE.sub(
+        lambda match: match.group(0)[:-1] + "\u2024", normalized
+    )
+    parts = re.split(r"(?<=[.!?…])\s+", protected)
+    result = []
+    for part in parts:
+        restored = part.replace("\u2024", ".").strip()
+        if len(restored) >= 12:
+            result.append(restored)
+    return result
+
+
+def _equation_line_snippets(text: str) -> list[str]:
+    """Return standalone formula-equation lines as focused exact quotes."""
+    snippets: list[str] = []
+    for line in text.splitlines():
+        snippet = line.strip()
+        if not 8 <= len(snippet) <= 140:
+            continue
+        if "=" not in snippet and "→" not in snippet:
+            continue
+        # An equation line has formulas/coefficients, not Russian prose.
+        if re.search(r"[А-Яа-яЁё]{2,}", snippet):
+            continue
+        if not re.search(r"[A-Z][a-z]?\d*", snippet):
+            continue
+        snippets.append(snippet)
+    return snippets
 
 
 EXERCISE_VERB_RE = re.compile(
@@ -1632,71 +1812,288 @@ def _is_exercise_sentence(sentence: str) -> bool:
     return bool(EXERCISE_VERB_RE.search(sentence))
 
 
+@dataclass(frozen=True)
+class _EvidenceConcept:
+    """One substance/group that the evidence sentence must cover."""
+
+    key: str
+    phrases: tuple[tuple[str, ...], ...]
+    formulas: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class _EvidenceBridge:
+    """A compound that can cover its constituent elements in a sentence."""
+
+    concept: _EvidenceConcept
+    element_keys: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class _EvidenceQuery:
+    terms: tuple[str, ...]
+    concepts: tuple[_EvidenceConcept, ...]
+    bridges: tuple[_EvidenceBridge, ...]
+    asks_formula: bool
+
+
+def _phrase_tokens(text: str) -> tuple[str, ...]:
+    return tuple(tokenize_ru(canonicalize_formulas(text), remove_stopwords=True))
+
+
+def _is_formula_local_name(local_name: str) -> bool:
+    return bool(re.search(r"\d", local_name)) or (
+        len(local_name) <= 3 and local_name.isupper() and local_name.isascii()
+    )
+
+
+def _concept_from_entry(entry) -> _EvidenceConcept:
+    phrases: list[tuple[str, ...]] = []
+    for label in (*entry.labels, *entry.alt_labels):
+        tokens = _phrase_tokens(label)
+        if tokens:
+            phrases.append(tokens)
+    formulas: list[str] = []
+    if _is_formula_local_name(entry.local_name):
+        formulas.append(entry.local_name)
+    for label in (*entry.labels, *entry.alt_labels):
+        if re.fullmatch(r"[A-Za-z0-9()]+", label) and re.search(r"\d", label):
+            formulas.append(label)
+    return _EvidenceConcept(
+        key=f"entry:{entry.uri}",
+        phrases=tuple(dict.fromkeys(phrases)),
+        formulas=tuple(dict.fromkeys(formulas)),
+    )
+
+
+def _element_symbol_for_entry(entry, ontology) -> str | None:
+    """Return a chemical-element symbol for an element or simple substance."""
+    if any(term.endswith("#ChemicalElement") for term in entry.types):
+        return entry.local_name
+    match = re.fullmatch(r"([A-Z][a-z]?)\d+", entry.local_name)
+    if not match:
+        return None
+    symbol = match.group(1)
+    base_uri = entry.uri.rsplit("#", 1)[0]
+    target = ontology.by_uri.get(f"{base_uri}#{symbol}")
+    if target is not None and any(
+        term.endswith("#ChemicalElement") for term in target.types
+    ):
+        return symbol
+    return None
+
+
+def _build_evidence_query(question: str, ontology=None) -> _EvidenceQuery:
+    """Build required substance groups from the ontology and question terms."""
+    terms = tuple(_query_terms(question))
+    if ontology is None:
+        try:
+            ontology = load_ontology()
+        except Exception:  # noqa: BLE001 - evidence must still work without RDF
+            ontology = None
+    matches = []
+    if ontology is not None:
+        try:
+            matches = ontology.match_text(question, max_matches=8)
+        except Exception:  # noqa: BLE001
+            matches = []
+    concepts: dict[str, _EvidenceConcept] = {}
+    for match in matches:
+        entry = ontology.by_uri.get(match.uri)
+        if entry is None:
+            continue
+        base = _concept_from_entry(entry)
+        phrases = list(base.phrases)
+        formulas = list(base.formulas)
+        alias_tokens = _phrase_tokens(match.matched_alias) if match.matched_alias else ()
+        if alias_tokens:
+            phrases.append(alias_tokens)
+        symbol = _element_symbol_for_entry(entry, ontology)
+        if symbol is not None:
+            key = f"element:{symbol}"
+        else:
+            key = base.key
+        existing = concepts.get(key)
+        if existing is not None:
+            phrases = list(existing.phrases) + phrases
+            formulas = list(existing.formulas) + formulas
+        concepts[key] = _EvidenceConcept(
+            key=key,
+            phrases=tuple(dict.fromkeys(phrases)),
+            formulas=tuple(dict.fromkeys(formulas)),
+        )
+    if not concepts:
+        for term in terms:
+            concepts[f"term:{term}"] = _EvidenceConcept(
+                key=f"term:{term}", phrases=((term,),), formulas=()
+            )
+    bridges: list[_EvidenceBridge] = []
+    if ontology is not None and matches:
+        try:
+            inferred = ontology.infer_compounds(question, matches)
+        except Exception:  # noqa: BLE001
+            inferred = []
+        for match in inferred:
+            entry = ontology.by_uri.get(match.uri)
+            if entry is None:
+                continue
+            element_keys: list[str] = []
+            for element_uri in entry.constituent_elements:
+                element_entry = ontology.by_uri.get(element_uri)
+                if element_entry is None:
+                    continue
+                key = f"element:{element_entry.local_name}"
+                if key in concepts:
+                    element_keys.append(key)
+            if len(element_keys) >= 2:
+                bridges.append(
+                    _EvidenceBridge(_concept_from_entry(entry), tuple(element_keys))
+                )
+    return _EvidenceQuery(
+        terms=terms,
+        concepts=tuple(concepts.values()),
+        bridges=tuple(bridges),
+        asks_formula="формул" in normalize_yo(question).lower(),
+    )
+
+
+def _phrase_in_tokens(phrase: tuple[str, ...], tokens: list[str]) -> bool:
+    width = len(phrase)
+    if width == 0:
+        return False
+    if width == 1:
+        return any(_token_matches(phrase[0], token) for token in tokens)
+    for start in range(0, len(tokens) - width + 1):
+        if all(
+            _token_matches(expected, token)
+            for expected, token in zip(phrase, tokens[start : start + width])
+        ):
+            return True
+    return False
+
+
+def _formula_in_tokens(
+    formula: str, tokens: list[str], canon_low: str
+) -> bool:
+    target = formula.lower()
+    for token in tokens:
+        value = re.sub(r"^\d+", "", token)
+        if value == target:
+            return True
+        # Single-letter element symbols also match simple substances (O2, H2).
+        if len(target) == 1 and re.fullmatch(re.escape(target) + r"\d*", value):
+            return True
+    if len(target) >= 3:
+        return bool(
+            re.search(
+                rf"(?<![a-zа-я]){re.escape(target)}(?![a-zа-я0-9])",
+                canon_low,
+            )
+        )
+    return False
+
+
+def _concept_matches(
+    concept: _EvidenceConcept, tokens: list[str], canon_low: str
+) -> bool:
+    return any(_phrase_in_tokens(phrase, tokens) for phrase in concept.phrases) or any(
+        _formula_in_tokens(formula, tokens, canon_low)
+        for formula in concept.formulas
+    )
+
+
+def _covered_concepts(
+    sentence: str, evidence_query: _EvidenceQuery
+) -> tuple[set[str], list[str], str]:
+    canon = canonicalize_formulas(sentence)
+    tokens = tokenize_ru(canon, remove_stopwords=True)
+    canon_low = canon.lower()
+    covered = {
+        concept.key
+        for concept in evidence_query.concepts
+        if _concept_matches(concept, tokens, canon_low)
+    }
+    for bridge in evidence_query.bridges:
+        if _concept_matches(bridge.concept, tokens, canon_low):
+            covered.update(bridge.element_keys)
+    return covered, tokens, canon_low
+
+
 def _sentence_score(
-    sentence: str, query_terms: list[str], chunk: dict
+    sentence: str, evidence_query: _EvidenceQuery, chunk: dict
 ) -> tuple[int, int]:
     if _is_exercise_sentence(sentence):
         return 0, 0
-    tokens = tokenize_ru(sentence, remove_stopwords=True)
-    if _has_competing_acid_term(tokens, query_terms):
+    canon = canonicalize_formulas(sentence)
+    tokens = tokenize_ru(canon, remove_stopwords=True)
+    if _has_competing_acid_term(tokens, list(evidence_query.terms)):
         return 0, 0
-    matched = 0
-    for query_term in query_terms:
-        if any(_token_matches(query_term, token) for token in tokens):
-            matched += 1
+    covered, _tokens, canon_low = _covered_concepts(canon, evidence_query)
+    matched = len(covered)
     if matched == 0:
         return 0, 0
-    score = matched * 2
-    low = sentence.lower()
+    # Every substance mentioned in the question must be represented; a
+    # sentence about only one of them is not sufficient evidence.
+    if matched < len(evidence_query.concepts):
+        return 0, matched
+    direct = sum(
+        1
+        for concept in evidence_query.concepts
+        if _concept_matches(concept, tokens, canon_low)
+    )
+    # A sentence that names/formula-matches the substances directly is stronger
+    # than one where only a bridge compound covers the constituent elements.
+    score = matched * 2 + direct
+    low = canon.lower()
     if any(
         marker in low
         for marker in ("— это", " - это", "– это", "называют", "называется", "называются")
     ):
         score += 2
-    # Prefer a sentence that contains the whole query phrase ("серная кислота"),
-    # not just one generic word ("кислота") from a multi-word concept.
-    if len(query_terms) > 1:
-        width = len(query_terms)
-        for start in range(0, len(tokens) - width + 1):
-            if all(
-                _token_matches(query_term, token)
-                for query_term, token in zip(query_terms, tokens[start : start + width])
-            ):
+    # Prefer a sentence with the whole phrase ("серная кислота", "поваренная
+    # соль"), not just one generic word from a multi-word concept.
+    for concept in evidence_query.concepts:
+        for phrase in concept.phrases:
+            if len(phrase) > 1 and _phrase_in_tokens(phrase, tokens):
                 score += 4
-                if start == 0:
-                    score += 2
-                if len(tokens) >= width + 2:
+                if tokens[: len(phrase)] == list(phrase):
                     score += 2
                 break
     if chunk.get("chunk_type") in {"definition", "formula"}:
         score += 1
-    if re.search(r"[=→]|->", sentence):
+    if re.search(r"[=→]|->", canon):
         score += 1
     # A complete equation is stronger evidence than prose that merely mentions
     # a reaction, especially when the question asks for coefficients.
-    if "=" in sentence and re.search(r"\d", sentence):
+    if "=" in canon and re.search(r"\d", canon):
         score += 2
-    if "формула" in query_terms and any(
-        token in _CANONICAL_FORMULA_TOKENS for token in tokens
-    ):
-        score += 2
+    formula_present = any(
+        _formula_in_tokens(formula, tokens, canon_low)
+        for concept in evidence_query.concepts
+        for formula in concept.formulas
+    )
+    if formula_present:
+        score += 1
+        if evidence_query.asks_formula:
+            score += 1
     return score, matched
 
 
 def _relevant_excerpt(
-    text: str, query_terms: list[str], max_chars: int = MAX_EXCERPT_CHARS
+    text: str, evidence_query: _EvidenceQuery, max_chars: int = MAX_EXCERPT_CHARS
 ) -> str:
     """Return a short exact-sentence excerpt relevant to the query."""
-    sentences = _split_sentences(text)
+    canon_text = canonicalize_formulas(text)
+    sentences = _split_sentences(canon_text)
     if not sentences:
-        return _normalize_ws(text)[:max_chars]
+        return _normalize_ws(canon_text)[:max_chars]
     scored = []
     for index, sentence in enumerate(sentences):
-        score, _matched = _sentence_score(sentence, query_terms, {})
+        score, _matched = _sentence_score(sentence, evidence_query, {})
         if score > 0:
             scored.append((score, index, sentence))
     if not scored:
-        return _normalize_ws(text)[:max_chars]
+        return _normalize_ws(canon_text)[:max_chars]
     scored.sort(key=lambda item: (-item[0], item[1]))
     chosen: list[int] = []
     total = 0
@@ -1713,16 +2110,18 @@ def _relevant_excerpt(
     return excerpt
 
 
-def select_evidence_quotes(question: str, chunks: list[dict]) -> dict:
+def select_evidence_quotes(
+    question: str, chunks: list[dict], ontology=None
+) -> dict:
     """Select quote-first evidence deterministically from verified cards/sentences."""
-    query_terms = _query_terms(question)
-    if not query_terms:
+    evidence_query = _build_evidence_query(question, ontology)
+    if not evidence_query.concepts:
         return {
             "status": "insufficient_context",
             "quotes": [],
             "reason": "no query terms",
         }
-    required_matches = 1 if len(query_terms) == 1 else 2
+    required_matches = len(evidence_query.concepts)
     # (score, source_priority, chunk_index, sentence_index, text, page, chunk)
     candidates: list[tuple[int, int, int, int, str, int, dict]] = []
     for chunk_index, chunk in enumerate(chunks):
@@ -1733,7 +2132,7 @@ def select_evidence_quotes(question: str, chunks: list[dict]) -> dict:
             for quote_index, quote in enumerate(chunk.get("quotes", []) or []):
                 if not isinstance(quote, dict):
                     continue
-                text = str(quote.get("text", "")).strip()
+                text = canonicalize_formulas(str(quote.get("text", "")).strip())
                 if not text:
                     continue
                 page = quote.get("page")
@@ -1748,7 +2147,7 @@ def select_evidence_quotes(question: str, chunks: list[dict]) -> dict:
                     continue
                 if normalized not in _chunk_text_for_quote_validation(chunk):
                     continue
-                score, matched = _sentence_score(text, query_terms, chunk)
+                score, matched = _sentence_score(text, evidence_query, chunk)
                 if matched < required_matches or score <= 0:
                     continue
                 # A verified wiki card is a strong source, but only when its
@@ -1766,10 +2165,21 @@ def select_evidence_quotes(question: str, chunks: list[dict]) -> dict:
                 )
             continue
         best = None
-        for sentence_index, sentence in enumerate(_split_sentences(chunk.get("text", ""))):
-            score, matched = _sentence_score(sentence, query_terms, chunk)
+        canon_text = canonicalize_formulas(chunk.get("text", ""))
+        sentences = _split_sentences(canon_text)
+        options = list(enumerate(sentences))
+        for snippet_index, snippet in enumerate(
+            _equation_line_snippets(canon_text)
+        ):
+            options.append((len(sentences) + snippet_index, snippet))
+        for sentence_index, sentence in options:
+            score, matched = _sentence_score(sentence, evidence_query, chunk)
             if matched < required_matches or score <= 0:
                 continue
+            if sentence_index >= len(sentences):
+                # Prefer a clean standalone equation line over a noisy OCR
+                # sentence that merely contains the same equation.
+                score += 1
             normalized = _normalize_for_quote(sentence)
             if normalized not in _chunk_text_for_quote_validation(chunk):
                 continue
@@ -1943,7 +2353,7 @@ def build_context(
     context_parts = []
     total_chars = 0
     allowed_pages: set[int] = set()
-    query_terms = _query_terms(question) if question else []
+    evidence_query = _build_evidence_query(question) if question else None
     for i, chunk in enumerate(chunks, start=1):
         text = chunk["text"]
         if len(text) > MAX_CHUNK_CONTEXT_CHARS:
@@ -1976,8 +2386,8 @@ def build_context(
             if uris:
                 header += f"; Онтология: {uris}"
             header += "]"
-            if question:
-                text = _relevant_excerpt(text, query_terms)
+            if question and evidence_query is not None:
+                text = _relevant_excerpt(text, evidence_query)
         total_chars += len(text)
         if total_chars > MAX_TOTAL_CONTEXT_CHARS:
             raise ValueError("Retrieved context exceeds the total size limit.")
@@ -2221,6 +2631,7 @@ def generate_answer(
     model_name: str | None = None,
     llm=None,
     ontology=None,
+    allow_local_llm: bool = True,
 ) -> dict:
     if not 1 <= len(chunks) <= LLM_MAX_CHUNKS:
         raise ValueError("Generation requires one to five retrieved chunks.")
@@ -2258,31 +2669,41 @@ def generate_answer(
         result["formatted"] = REFUSAL_TEXT
         return result
     profile = resolve_llm_profile(model_name)
-    if llm is None:
-        llm = _load_llm(profile)
-        backend = "local"
-    else:
-        backend = getattr(llm, "backend_name", "injected")
     if ontology is None:
         ontology = load_ontology()
     query_ontology = ontology.expand_query(question)
     ontology_uris = query_ontology["uris"]
     fallback = False
-    try:
-        answer_data = _compose_answer(
-            llm,
-            question,
-            context,
-            evidence,
-            prompt_chunks,
-            ontology_uris,
-        )
-    except RuntimeError:
-        # The model may cite non-existent pages or return broken JSON even
-        # after a retry, or an external API may time out. Do not fail the
-        # request: use the already validated quote-first evidence instead.
+    if llm is None and not allow_local_llm:
+        # Web production path: a missing external key must not spend the
+        # 20-second budget loading a local GGUF model. Use validated quotes.
+        backend = "deterministic"
+        llm_backend = "none"
         answer_data = _deterministic_answer(evidence)
         fallback = True
+    else:
+        if llm is None:
+            llm = _load_llm(profile)
+            backend = "local"
+        else:
+            backend = getattr(llm, "backend_name", "injected")
+        llm_backend = backend
+        try:
+            answer_data = _compose_answer(
+                llm,
+                question,
+                context,
+                evidence,
+                prompt_chunks,
+                ontology_uris,
+            )
+        except RuntimeError:
+            # The model may cite non-existent pages or return broken JSON
+            # even after a retry, or an external API may time out. Do not
+            # fail the request: use validated quote-first evidence instead.
+            answer_data = _deterministic_answer(evidence)
+            fallback = True
+            backend = "deterministic"
     if answer_data["status"] != "answered":
         result = {
             "status": "insufficient_context",
@@ -2307,6 +2728,7 @@ def generate_answer(
         "quotes": evidence["quotes"],
         "ontology_uris": ontology_uris,
         "backend": backend,
+        "llm_backend": llm_backend,
         "fallback": fallback,
     }
     result["formatted"] = format_answer(result, question)

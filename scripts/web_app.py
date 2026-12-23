@@ -246,7 +246,12 @@ def local_rag_question(question: str, *, config: WebConfig | None = None) -> dic
             "formatted": rag.REFUSAL_TEXT,
         }
     else:
-        result = rag.generate_answer(question, chunks[: rag.LLM_MAX_CHUNKS], llm=llm)
+        result = rag.generate_answer(
+            question,
+            chunks[: rag.LLM_MAX_CHUNKS],
+            llm=llm,
+            allow_local_llm=False,
+        )
     result.setdefault("backend", "none")
     result.setdefault("fallback", False)
     result["sources"] = build_web_sources(result, chunks)

@@ -26,12 +26,12 @@
       "notes": "Пилотная карточка: определение со стр. 133, сверено с PDF.",
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
-        "ontology_sha256": "26ce134a6c214d662ad90d44ae5997ea10c8f1921276ef833dd685dfb6cce92d",
-        "collection": "chemistry_grade8_e37c832064de",
-        "index_signature": "e37c832064de1fc0ea827fe0b0dd53a8214eb5281ae1baa2a75e7b5a80d36d35",
+        "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+        "collection": "chemistry_grade8_8d2af059dcc1",
+        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
         "quote_sha256": "23f2ba62f7df904fa7802cf8c2846ca9a54ec253b9509a90f946f7e1a601c9eb",
-        "captured_by": "project-editor",
-        "captured_at": "2026-12-22T07:43:32+00:00",
+        "captured_by": "admin",
+        "captured_at": "2026-12-23T14:17:27+00:00",
         "verified_by": "project-editor",
         "verified_at": "2026-12-21"
       },
@@ -41,19 +41,19 @@
           "label": "Атом",
           "source": "ontology",
           "ontology_file": "учебники/химия2.ttl",
-          "ontology_sha256": "26ce134a6c214d662ad90d44ae5997ea10c8f1921276ef833dd685dfb6cce92d",
+          "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
           "linked_by": "project-editor",
           "linked_at": "2026-12-21",
           "provenance": {
             "relation": "wiki_concept_link",
             "ontology_uri": "http://example.org/chemistry#Atom",
             "ontology_file": "учебники/химия2.ttl",
-            "ontology_sha256": "26ce134a6c214d662ad90d44ae5997ea10c8f1921276ef833dd685dfb6cce92d",
+            "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
             "linked_by": "project-editor",
             "linked_at": "2026-12-21"
           },
-          "rechecked_by": "project-editor",
-          "rechecked_at": "2026-12-22T07:43:32+00:00"
+          "rechecked_by": "admin",
+          "rechecked_at": "2026-12-23T14:17:27+00:00"
         }
       ]
     },
@@ -79,12 +79,12 @@
       "notes": "Определение из положений атомно-молекулярного учения, стр. 33.",
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
-        "ontology_sha256": "26ce134a6c214d662ad90d44ae5997ea10c8f1921276ef833dd685dfb6cce92d",
-        "collection": "chemistry_grade8_e37c832064de",
-        "index_signature": "e37c832064de1fc0ea827fe0b0dd53a8214eb5281ae1baa2a75e7b5a80d36d35",
+        "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+        "collection": "chemistry_grade8_8d2af059dcc1",
+        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
         "quote_sha256": "8f60721091c7bb35db8d31593fd24df197c30634a094606337f745e5670c5c4c",
-        "captured_by": "project-editor",
-        "captured_at": "2026-12-22T07:43:57+00:00",
+        "captured_by": "admin",
+        "captured_at": "2026-12-23T14:17:38+00:00",
         "verified_by": "project-editor",
         "verified_at": "2026-12-21"
       },
@@ -94,19 +94,19 @@
           "label": "Молекула",
           "source": "ontology",
           "ontology_file": "учебники/химия2.ttl",
-          "ontology_sha256": "26ce134a6c214d662ad90d44ae5997ea10c8f1921276ef833dd685dfb6cce92d",
+          "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
           "linked_by": "project-editor",
           "linked_at": "2026-12-21",
           "provenance": {
             "relation": "wiki_concept_link",
             "ontology_uri": "http://example.org/chemistry#Molecule",
             "ontology_file": "учебники/химия2.ttl",
-            "ontology_sha256": "26ce134a6c214d662ad90d44ae5997ea10c8f1921276ef833dd685dfb6cce92d",
+            "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
             "linked_by": "project-editor",
             "linked_at": "2026-12-21"
           },
-          "rechecked_by": "project-editor",
-          "rechecked_at": "2026-12-22T07:43:57+00:00"
+          "rechecked_by": "admin",
+          "rechecked_at": "2026-12-23T14:17:38+00:00"
         }
       ]
     },
@@ -132,12 +132,12 @@
       "notes": "Определение со стр. 42; в онтологии валентность — DatatypeProperty.",
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
-        "ontology_sha256": "26ce134a6c214d662ad90d44ae5997ea10c8f1921276ef833dd685dfb6cce92d",
-        "collection": "chemistry_grade8_e37c832064de",
-        "index_signature": "e37c832064de1fc0ea827fe0b0dd53a8214eb5281ae1baa2a75e7b5a80d36d35",
+        "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+        "collection": "chemistry_grade8_8d2af059dcc1",
+        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
         "quote_sha256": "f9ba5494a626bc9c19501390592d8f0f8c9a55120aae2f6d24a3db7e2e36861a",
-        "captured_by": "project-editor",
-        "captured_at": "2026-12-22T07:44:18+00:00",
+        "captured_by": "admin",
+        "captured_at": "2026-12-23T14:17:49+00:00",
         "verified_by": "project-editor",
         "verified_at": "2026-12-21"
       },
@@ -147,19 +147,19 @@
           "label": "валентность",
           "source": "ontology",
           "ontology_file": "учебники/химия2.ttl",
-          "ontology_sha256": "26ce134a6c214d662ad90d44ae5997ea10c8f1921276ef833dd685dfb6cce92d",
+          "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
           "linked_by": "project-editor",
           "linked_at": "2026-12-21",
           "provenance": {
             "relation": "wiki_concept_link",
             "ontology_uri": "http://example.org/chemistry#valence",
             "ontology_file": "учебники/химия2.ttl",
-            "ontology_sha256": "26ce134a6c214d662ad90d44ae5997ea10c8f1921276ef833dd685dfb6cce92d",
+            "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
             "linked_by": "project-editor",
             "linked_at": "2026-12-21"
           },
-          "rechecked_by": "project-editor",
-          "rechecked_at": "2026-12-22T07:44:18+00:00"
+          "rechecked_by": "admin",
+          "rechecked_at": "2026-12-23T14:17:49+00:00"
         }
       ]
     },
@@ -186,12 +186,12 @@
       "notes": "Определение со стр. 75.",
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
-        "ontology_sha256": "26ce134a6c214d662ad90d44ae5997ea10c8f1921276ef833dd685dfb6cce92d",
-        "collection": "chemistry_grade8_e37c832064de",
-        "index_signature": "e37c832064de1fc0ea827fe0b0dd53a8214eb5281ae1baa2a75e7b5a80d36d35",
+        "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+        "collection": "chemistry_grade8_8d2af059dcc1",
+        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
         "quote_sha256": "7092ce6749f87956989663d7689791d411d7cd39267e95d163e9eb9e05947650",
-        "captured_by": "project-editor",
-        "captured_at": "2026-12-22T07:44:32+00:00",
+        "captured_by": "admin",
+        "captured_at": "2026-12-23T14:18:00+00:00",
         "verified_by": "project-editor",
         "verified_at": "2026-12-21"
       },
@@ -201,19 +201,19 @@
           "label": "Кислота",
           "source": "ontology",
           "ontology_file": "учебники/химия2.ttl",
-          "ontology_sha256": "26ce134a6c214d662ad90d44ae5997ea10c8f1921276ef833dd685dfb6cce92d",
+          "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
           "linked_by": "project-editor",
           "linked_at": "2026-12-21",
           "provenance": {
             "relation": "wiki_concept_link",
             "ontology_uri": "http://example.org/chemistry#Acid",
             "ontology_file": "учебники/химия2.ttl",
-            "ontology_sha256": "26ce134a6c214d662ad90d44ae5997ea10c8f1921276ef833dd685dfb6cce92d",
+            "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
             "linked_by": "project-editor",
             "linked_at": "2026-12-21"
           },
-          "rechecked_by": "project-editor",
-          "rechecked_at": "2026-12-22T07:44:32+00:00"
+          "rechecked_by": "admin",
+          "rechecked_at": "2026-12-23T14:18:00+00:00"
         }
       ]
     },
