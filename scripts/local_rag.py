@@ -2736,6 +2736,7 @@ def generate_answer(
     llm=None,
     ontology=None,
     allow_local_llm: bool = True,
+    llm_error: str = "",
 ) -> dict:
     if not 1 <= len(chunks) <= LLM_MAX_CHUNKS:
         raise ValueError("Generation requires one to five retrieved chunks.")
@@ -2785,6 +2786,7 @@ def generate_answer(
         return result
 
     fallback = False
+    llm_failure = llm_error
     if symbolic_answer:
         backend = "symbolic"
         llm_backend = "none"
@@ -2828,7 +2830,7 @@ def generate_answer(
                 ontology_uris,
             )
             answer_quotes = evidence["quotes"]
-        except RuntimeError:
+        except RuntimeError as exc:
             # The model may cite non-existent pages or return broken JSON
             # even after a retry, or an external API may time out. Do not
             # fail the request: use validated quote-first evidence instead.
@@ -2836,6 +2838,7 @@ def generate_answer(
             answer_quotes = evidence["quotes"]
             fallback = True
             backend = "deterministic"
+            llm_failure = str(exc)
     if answer_data["status"] != "answered":
         result = {
             "status": "insufficient_context",
@@ -2863,6 +2866,8 @@ def generate_answer(
         "llm_backend": llm_backend,
         "fallback": fallback,
     }
+    if llm_failure:
+        result["llm_error"] = llm_failure
     result["formatted"] = format_answer(result, question)
     return result
 

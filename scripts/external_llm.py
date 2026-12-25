@@ -358,7 +358,14 @@ def resolve_config(path: Path | str | None = None) -> dict[str, Any]:
     if not base_url and provider_entry is not None:
         base_url = provider_entry["base_url"]
     timeout = parse_timeout(timeout, DEFAULT_TIMEOUT_SECONDS)
-    configured = bool(provider and model and api_key and base_url)
+    opencode_cli_auth = (
+        provider == "opencode"
+        and is_opencode_free_model(model)
+        and opencode_bridge_ready()
+    )
+    configured = bool(
+        provider and model and base_url and (api_key or opencode_cli_auth)
+    )
     listed_model = find_model(provider, model) if provider and model else None
     choice = f"{provider}|{model}" if listed_model is not None else ""
     if env_source:
@@ -570,7 +577,9 @@ class ExternalLLMClient:
         self.model = str(config.get("model") or "").strip()
         self.api_key = str(config.get("api_key") or "").strip()
         self.base_url = str(config.get("base_url") or "").strip().rstrip("/")
-        if not (self.provider and self.model and self.api_key and self.base_url):
+        if not (
+            self.provider and self.model and self.api_key and self.base_url
+        ):
             raise ExternalLLMError(
                 "Внешняя LLM не настроена: укажите провайдера, модель и API-ключ."
             )
@@ -746,9 +755,9 @@ class OpenCodeCLIClient:
         self.model = str(config.get("model") or "").strip()
         self.api_key = str(config.get("api_key") or "").strip()
         self.base_url = str(config.get("base_url") or "").strip().rstrip("/")
-        if not (self.provider and self.model and self.api_key and self.base_url):
+        if not (self.provider and self.model and self.base_url):
             raise ExternalLLMError(
-                "Внешняя LLM не настроена: укажите провайдера, модель и API-ключ."
+                "OpenCode CLI не настроен: проверьте провайдера, модель и endpoint."
             )
         if not valid_model_id(self.model):
             raise ExternalLLMError("Некорректный идентификатор модели.")

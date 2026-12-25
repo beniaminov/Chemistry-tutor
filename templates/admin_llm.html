@@ -11,9 +11,9 @@
 <section class="card">
   <h2>Текущая настройка</h2>
   {% if current.configured %}
-    <p><strong>Внешняя LLM подключена:</strong> {{ current.provider_name }} · <code>{{ current.model }}</code></p>
+    <p><strong>Настройки заданы:</strong> {{ current.provider_name }} · <code>{{ current.model }}</code>. Доступность модели подтвердите кнопкой «Проверить соединение».</p>
     <dl class="meta-list">
-      <dt>API-ключ</dt><dd><code>{{ current.api_key_masked }}</code></dd>
+      <dt>Авторизация</dt><dd>{% if current.api_key_masked %}API-ключ <code>{{ current.api_key_masked }}</code>{% elif connection.mode == 'opencode_cli' %}локальный OpenCode CLI (проверяется при запросе){% else %}не задана{% endif %}</dd>
       <dt>Канал подключения</dt><dd>{{ connection.label }}</dd>
       <dt>Endpoint</dt><dd><code>{{ current.base_url }}</code></dd>
       <dt>Таймаут</dt><dd>{{ current.timeout_seconds }} с</dd>
@@ -54,11 +54,11 @@
       {% endfor %}
     </select>
 
-    <label for="api_key">API-ключ</label>
-    <input id="api_key" name="api_key" type="password" autocomplete="new-password" value="" placeholder="{% if current.api_key_masked %}сохранён: {{ current.api_key_masked }}; оставьте пустым, чтобы не менять{% else %}вставьте API-ключ провайдера{% endif %}">
+    <label for="api_key">API-ключ провайдера (для OpenCode CLI необязателен)</label>
+    <input id="api_key" name="api_key" type="password" autocomplete="new-password" value="" placeholder="{% if current.api_key_masked %}сохранён: {{ current.api_key_masked }}; оставьте пустым, чтобы не менять{% elif connection.mode == 'opencode_cli' %}используется OpenCode CLI; авторизация проверяется при запросе{% else %}вставьте API-ключ провайдера{% endif %}">
     <label class="checkbox-row">
       <input type="checkbox" name="clear_key" value="1">
-      Удалить сохранённый API-ключ и отключить внешнюю LLM
+      Удалить сохранённый API-ключ
     </label>
 
     <label for="timeout_seconds">Таймаут ответа внешней LLM, секунд (5–60; по умолчанию 12)</label>

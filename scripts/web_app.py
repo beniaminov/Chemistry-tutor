@@ -225,8 +225,12 @@ def local_rag_question(question: str, *, config: WebConfig | None = None) -> dic
         rerank_limit=rag.PRODUCTION_RERANK_CANDIDATES,
     )
     llm = None
+    llm_error = ""
     if config.external_client_factory is not None:
-        llm = config.external_client_factory()
+        try:
+            llm = config.external_client_factory()
+        except external_llm.ExternalLLMError as exc:
+            llm_error = str(exc)
     else:
         external_config = external_llm.resolve_config(config.external_llm_path)
         if external_config.get("configured"):
@@ -234,8 +238,10 @@ def local_rag_question(question: str, *, config: WebConfig | None = None) -> dic
                 llm = external_llm.build_client(
                     external_config, prefer_local_bridge=True
                 )
-            except external_llm.ExternalLLMError:
-                llm = None
+            except external_llm.ExternalLLMError as exc:
+                llm_error = str(exc)
+        else:
+            llm_error = "Внешняя LLM не настроена или отсутствуют необходимые параметры."
     if not chunks:
         result = {
             "status": "insufficient_context",
@@ -253,6 +259,7 @@ def local_rag_question(question: str, *, config: WebConfig | None = None) -> dic
             chunks[: rag.LLM_MAX_CHUNKS],
             llm=llm,
             allow_local_llm=False,
+            llm_error=llm_error,
         )
     result.setdefault("backend", "none")
     result.setdefault("fallback", False)
@@ -523,6 +530,16 @@ class WebApp:
                 result = self.config.answer_fn(question)
             else:
                 result = local_rag_question(question, config=self.config)
+            llm_error = str(result.get("llm_error") or "").strip()
+            if llm_error:
+                self.log_error(
+                    "external_llm",
+                    llm_error,
+                    {
+                        "provider": result.get("llm_backend", ""),
+                        "model": result.get("llm_model", ""),
+                    },
+                )
             try:
                 ontology = self.load_ontology()
             except Exception:  # noqa: BLE001 - links must still work without RDF
@@ -1382,7 +1399,10 @@ class WebRequestHandler(BaseHTTPRequestHandler):
                 api_key = ""
                 key_cleared = True
             elif not api_key:
-                api_key = str(existing.get("api_key") or "")
+                if existing.get("provider") == provider_id:
+                    api_key = str(existing.get("api_key") or "")
+                else:
+                    key_cleared = bool(existing.get("api_key"))
             external_llm.write_settings(
                 self.app.config.external_llm_path,
                 {
@@ -1406,11 +1426,23 @@ class WebRequestHandler(BaseHTTPRequestHandler):
                 },
             )
             message = "Настройки внешней LLM сохранены."
-            if not api_key:
-                message = (
-                    "Настройки сохранены, но API-ключ не указан — "
-                    "внешняя LLM отключена."
+            if key_cleared and not fields.get("clear_key") and api_key == "":
+                message += (
+                    " Провайдер изменён: прежний API-ключ очищен. "
+                    "Введите ключ нового провайдера."
                 )
+            if not api_key:
+                if provider_id == "opencode" and external_llm.opencode_bridge_ready():
+                    message = (
+                        "Настройки сохранены. Установленный OpenCode CLI "
+                        "будет использоваться как локальный мост; авторизация "
+                        "и доступность модели проверяются при запросе."
+                    )
+                else:
+                    message = (
+                        "Настройки сохранены, но API-ключ не указан — "
+                        "внешняя LLM отключена."
+                    )
             self._redirect("/admin/llm?notice=" + quote(message))
             return
         if path == "/admin/llm/test":

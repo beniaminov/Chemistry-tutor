@@ -114,7 +114,12 @@ class ExternalLLMCatalogAndSettingsTests(unittest.TestCase):
     def test_defaults_and_masking_without_saved_settings(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / "external_llm.json"
-            with patch.dict(os.environ, clear_llm_env()):
+            with (
+                patch.dict(os.environ, clear_llm_env()),
+                patch.object(
+                    external_llm, "opencode_bridge_ready", return_value=False
+                ),
+            ):
                 config = external_llm.resolve_config(path)
             self.assertEqual(config["provider"], "opencode")
             self.assertEqual(config["model"], "deepseek-v4.1-flash-free")
@@ -178,6 +183,38 @@ class ExternalLLMCatalogAndSettingsTests(unittest.TestCase):
             self.assertTrue(config["configured"])
             self.assertEqual(config["source"], "env")
             self.assertEqual(config["api_key_masked"], "oc-…3456")
+
+    def test_authorized_opencode_cli_does_not_require_a_console_api_key(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "external_llm.json"
+            with (
+                patch.dict(os.environ, clear_llm_env()),
+                patch.object(
+                    external_llm, "opencode_bridge_ready", return_value=True
+                ),
+            ):
+                config = external_llm.resolve_config(path)
+            self.assertTrue(config["configured"])
+            self.assertEqual(config["api_key"], "")
+            self.assertEqual(config["provider"], "opencode")
+
+            with tempfile.TemporaryDirectory() as bridge_dir:
+                with (
+                    patch.object(
+                        external_llm,
+                        "opencode_cli_command",
+                        return_value=["fake-opencode"],
+                    ),
+                    patch.object(
+                        external_llm,
+                        "OPENCODE_SAFE_READ_DIR",
+                        Path(bridge_dir) / "safe",
+                    ),
+                ):
+                    client = external_llm.build_client(
+                        config, prefer_local_bridge=True
+                    )
+            self.assertIsInstance(client, external_llm.OpenCodeCLIClient)
 
 
 class ExternalLLMClientTests(unittest.TestCase):
@@ -505,6 +542,7 @@ class ExternalGenerationIntegrationTests(unittest.TestCase):
         self.assertEqual(result["pages"], [1])
         self.assertEqual(result["backend"], "deterministic")
         self.assertTrue(result["fallback"])
+        self.assertIn("не ответила", result["llm_error"])
         self.assertIn(ATOM_DEFINITION, result["answer"])
         self.assertEqual(len(fake.calls), 1)
 
@@ -531,6 +569,9 @@ class ExternalGenerationIntegrationTests(unittest.TestCase):
             fake_model = type("FakeModel", (), {"max_seq_length": 0})()
             with (
                 patch.dict(os.environ, clear_llm_env()),
+                patch.object(
+                    external_llm, "opencode_bridge_ready", return_value=False
+                ),
                 patch.object(rag, "load_embeddings", return_value=fake_model),
                 patch.object(rag, "retrieve_context", return_value=make_chunks()),
                 patch.object(
@@ -544,6 +585,7 @@ class ExternalGenerationIntegrationTests(unittest.TestCase):
         self.assertEqual(result["backend"], "deterministic")
         self.assertEqual(result["llm_backend"], "none")
         self.assertTrue(result["fallback"])
+        self.assertIn("не настроена", result["llm_error"])
 
     def test_local_rag_question_uses_external_factory_and_caches_models(self):
         fake_llm = FakeExternalClient(

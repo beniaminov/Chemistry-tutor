@@ -82,6 +82,9 @@
           : "Резервный режим: детерминированный ответ по проверенным цитатам (внешняя LLM не настроена)"
       );
     }
+    if (data.llm_error) {
+      parts.push("Причина недоступности: " + data.llm_error);
+    }
     parts.forEach(function (part, index) {
       if (index > 0) {
         node.appendChild(document.createTextNode(" · "));

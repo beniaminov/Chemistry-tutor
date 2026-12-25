@@ -1093,7 +1093,7 @@ class WebStage5Tests(unittest.TestCase):
             settings = external_llm.load_settings(self.config.external_llm_path)
             self.assertEqual(settings["provider"], "groq")
             self.assertEqual(settings["model"], "llama-3.3-70b-versatile")
-            self.assertEqual(settings["api_key"], "oc-secret-key-123456")
+            self.assertEqual(settings["api_key"], "")
             self.assertEqual(settings["timeout_seconds"], 10)
 
             response = client.post(
