@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -189,6 +190,178 @@ class ExternalLLMClientTests(unittest.TestCase):
             "timeout_seconds": 12,
             "configured": True,
         }
+
+    def test_http_429_and_402_errors_include_actionable_hints(self):
+        cases = [
+            (
+                429,
+                {
+                    "error": {
+                        "message": (
+                            "Free usage limit reached. Free models work in OpenCode"
+                        )
+                    }
+                },
+                ("HTTP 429", "OpenCode Go", "локальный мост"),
+            ),
+            (
+                402,
+                {
+                    "error": {
+                        "message": "Your balance is empty. Add balance."
+                    }
+                },
+                ("HTTP 402", "баланс"),
+            ),
+        ]
+        for status, body, expected in cases:
+            with self.subTest(status=status):
+                def handler(request: httpx.Request, *, status=status, body=body):
+                    return httpx.Response(status, json=body)
+
+                client = external_llm.build_client(
+                    self.config(), transport=httpx.MockTransport(handler)
+                )
+                with self.assertRaises(external_llm.ExternalLLMError) as context:
+                    client.create_chat_completion(
+                        messages=[{"role": "user", "content": "Привет"}]
+                    )
+                message = str(context.exception)
+                for fragment in expected:
+                    self.assertIn(fragment, message)
+                self.assertNotIn("oc-secret-key-123456", message)
+
+    def test_describe_connection_uses_cli_bridge_or_warns(self):
+        config = {"provider": "opencode", "model": "deepseek-v4.1-flash-free"}
+        with patch.object(external_llm, "opencode_bridge_ready", return_value=True):
+            info = external_llm.describe_connection(config)
+        self.assertEqual(info["mode"], "opencode_cli")
+        self.assertIn("OpenCode CLI", info["label"])
+        self.assertEqual(info["warning"], "")
+
+        with patch.object(external_llm, "opencode_bridge_ready", return_value=False):
+            info = external_llm.describe_connection(config)
+        self.assertEqual(info["mode"], "http")
+        self.assertIn("429", info["warning"])
+        self.assertIn("OpenCode CLI", info["warning"])
+
+    def test_opencode_cli_bridge_sends_prompt_and_parses_events(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            safe_dir = Path(temp_dir) / "safe"
+            with (
+                patch.object(
+                    external_llm, "opencode_cli_command", return_value=["fake-opencode"]
+                ),
+                patch.object(external_llm, "OPENCODE_SAFE_READ_DIR", safe_dir),
+            ):
+                client = external_llm.build_client(
+                    self.config(), prefer_local_bridge=True
+                )
+                self.assertIsInstance(client, external_llm.OpenCodeCLIClient)
+                self.assertEqual(client.backend_name, "external:opencode/deepseek-v4.1-flash-free")
+                self.assertTrue(safe_dir.is_dir())
+
+                events = "\n".join(
+                    [
+                        json.dumps({"type": "step_start", "part": {}}),
+                        json.dumps(
+                            {"type": "text", "part": {"text": '{"answer":'}}
+                        ),
+                        json.dumps(
+                            {"type": "text", "part": {"text": '"ок"}'}}
+                        ),
+                        json.dumps({"type": "step_finish", "part": {"reason": "stop"}}),
+                    ]
+                )
+                completed = subprocess.CompletedProcess(
+                    args=["fake-opencode"], returncode=0, stdout=events, stderr=""
+                )
+                with patch.object(
+                    external_llm.subprocess, "run", return_value=completed
+                ) as run:
+                    result = client.create_chat_completion(
+                        messages=[
+                            {"role": "system", "content": "SYS"},
+                            {"role": "user", "content": "USER"},
+                        ],
+                        response_format={"type": "json_schema", "json_schema": {}},
+                    )
+        self.assertEqual(result["choices"][0]["message"]["content"], '{"answer":"ок"}')
+        self.assertEqual(result["backend"], "external:opencode/deepseek-v4.1-flash-free")
+        command = run.call_args.args[0]
+        self.assertEqual(command[0], "fake-opencode")
+        self.assertIn("run", command)
+        self.assertIn("--format", command)
+        self.assertIn("--agent", command)
+        self.assertEqual(command[command.index("--agent") + 1], "rag_answer")
+        self.assertEqual(
+            command[command.index("-m") + 1],
+            "opencode/deepseek-v4.1-flash-free",
+        )
+        prompt = command[-1]
+        self.assertIn("SYS", prompt)
+        self.assertIn("USER", prompt)
+        self.assertEqual(run.call_args.kwargs["cwd"], str(external_llm.ROOT))
+        self.assertLessEqual(run.call_args.kwargs["timeout"], 12.0)
+
+    def test_opencode_cli_bridge_error_and_timeout(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with (
+                patch.object(
+                    external_llm, "opencode_cli_command", return_value=["fake-opencode"]
+                ),
+                patch.object(
+                    external_llm,
+                    "OPENCODE_SAFE_READ_DIR",
+                    Path(temp_dir) / "safe",
+                ),
+            ):
+                client = external_llm.build_client(
+                    self.config(), prefer_local_bridge=True
+                )
+                error_event = json.dumps(
+                    {
+                        "type": "error",
+                        "error": {
+                            "type": "provider.free-limit",
+                            "message": (
+                                "Free usage limit reached for "
+                                "oc-secret-key-123456"
+                            ),
+                            "status": 429,
+                            "retryAfterMs": 60000,
+                        },
+                    }
+                )
+                failed = subprocess.CompletedProcess(
+                    args=["fake-opencode"], returncode=1, stdout=error_event, stderr=""
+                )
+                with patch.object(
+                    external_llm.subprocess, "run", return_value=failed
+                ):
+                    with self.assertRaises(external_llm.ExternalLLMError) as context:
+                        client.create_chat_completion(
+                            messages=[{"role": "user", "content": "Привет"}]
+                        )
+                message = str(context.exception)
+                self.assertIn("HTTP 429", message)
+                self.assertIn("OpenCode Go", message)
+                self.assertIn("1 мин", message)
+                self.assertNotIn("oc-secret-key-123456", message)
+                self.assertIn("oc-…3456", message)
+
+                with patch.object(
+                    external_llm.subprocess,
+                    "run",
+                    side_effect=subprocess.TimeoutExpired("fake-opencode", 1),
+                ):
+                    with self.assertRaisesRegex(
+                        external_llm.ExternalLLMError,
+                        "не ответила в отведённое время",
+                    ):
+                        client.create_chat_completion(
+                            messages=[{"role": "user", "content": "Привет"}]
+                        )
 
     def test_success_request_headers_and_response_format(self):
         captured = {}
@@ -438,6 +611,7 @@ class ExternalGenerationIntegrationTests(unittest.TestCase):
                     result = web_app.local_rag_question(ATOM_QUESTION, config=config)
         build.assert_called_once()
         self.assertTrue(build.call_args.args[0]["configured"])
+        self.assertTrue(build.call_args.kwargs.get("prefer_local_bridge"))
         self.assertEqual(result["backend"], "external:test/model")
 
 

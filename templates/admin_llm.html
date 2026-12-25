@@ -14,10 +14,14 @@
     <p><strong>Внешняя LLM подключена:</strong> {{ current.provider_name }} · <code>{{ current.model }}</code></p>
     <dl class="meta-list">
       <dt>API-ключ</dt><dd><code>{{ current.api_key_masked }}</code></dd>
+      <dt>Канал подключения</dt><dd>{{ connection.label }}</dd>
       <dt>Endpoint</dt><dd><code>{{ current.base_url }}</code></dd>
       <dt>Таймаут</dt><dd>{{ current.timeout_seconds }} с</dd>
       <dt>Источник настроек</dt><dd>{{ current.source }}</dd>
     </dl>
+    {% if connection.warning %}
+      <p class="alert error">{{ connection.warning }}</p>
+    {% endif %}
   {% else %}
     <p class="alert error">Внешняя LLM не настроена. По умолчанию выбрана <strong>DeepSeek V4.1 Flash 1214 Free</strong> (OpenCode) — укажите API-ключ ниже. Пока ключ не задан, в веб-интерфейсе используется детерминированный ответ из проверенных цитат без локальной Qwen; локальная Qwen остаётся для CLI и оценки.</p>
   {% endif %}
@@ -69,6 +73,7 @@
       <button type="submit" formaction="/admin/llm/test" class="secondary-button">Проверить соединение</button>
     </div>
     <p class="muted">Проверка соединения использует уже сохранённые настройки. Бесплатные тарифы и доступность моделей меняются: при ошибке «модель не найдена» укажите актуальный ID модели вручную.</p>
+    <p class="muted">Бесплатные модели OpenCode доступны только внутри OpenCode: внешний API возвращает HTTP 429. Если установлен и авторизован OpenCode CLI, приложение автоматически использует локальный мост OpenCode без инструментов (кроме безопасного чтения в пустом локальном каталоге). Иначе для OpenCode нужны подписка Go или баланс Console, либо выберите другого провайдера с API-ключом.</p>
   </form>
 </section>
 

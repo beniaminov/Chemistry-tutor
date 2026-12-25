@@ -231,7 +231,9 @@ def local_rag_question(question: str, *, config: WebConfig | None = None) -> dic
         external_config = external_llm.resolve_config(config.external_llm_path)
         if external_config.get("configured"):
             try:
-                llm = external_llm.build_client(external_config)
+                llm = external_llm.build_client(
+                    external_config, prefer_local_bridge=True
+                )
             except external_llm.ExternalLLMError:
                 llm = None
     if not chunks:
@@ -989,6 +991,7 @@ class WebRequestHandler(BaseHTTPRequestHandler):
                     error=error,
                     providers=external_llm.catalog(),
                     current=external_llm.public_config(current),
+                    connection=external_llm.describe_connection(current),
                 ),
             )
             return
@@ -1428,6 +1431,7 @@ class WebRequestHandler(BaseHTTPRequestHandler):
                     timeout_seconds=min(
                         float(config.get("timeout_seconds", 10.0)), 10.0
                     ),
+                    prefer_local_bridge=True,
                 )
                 reply = client.check_connection()
             except external_llm.ExternalLLMError as exc:

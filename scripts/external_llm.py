@@ -6,6 +6,8 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
+import subprocess
 import time
 from pathlib import Path
 from typing import Any
@@ -22,6 +24,14 @@ DEFAULT_MODEL = "deepseek-v4.1-flash-free"
 DEFAULT_CHOICE = f"{DEFAULT_PROVIDER}|{DEFAULT_MODEL}"
 ENV_PREFIX = "CHEM_EXTERNAL_LLM_"
 MODEL_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@+-]{1,119}$")
+OPENCODE_AGENT_ID = "rag_answer"
+OPENCODE_AGENT_PATH = (
+    ROOT / ".opencode" / "agents" / f"{OPENCODE_AGENT_ID}.md"
+)
+OPENCODE_SAFE_READ_REL = ".local-data/opencode_bridge/empty"
+OPENCODE_SAFE_READ_DIR = ROOT / OPENCODE_SAFE_READ_REL
+OPENCODE_EXTRA_FREE_MODELS = {"big-pickle"}
+MAX_CLI_PROMPT_CHARS = 28000
 
 # Free tiers and model availability change over time. The admin can pick a
 # listed model or enter any compatible model ID manually on /admin/llm.
@@ -33,9 +43,11 @@ FREE_PROVIDERS: list[dict[str, Any]] = [
         "signup_url": "https://opencode.ai/console",
         "docs_url": "https://opencode.ai/docs/zen/",
         "free_note": (
-            "Бесплатная модель OpenCode Console (DeepSeek V4.1 Flash 1214 Free) "
-            "через OpenAI-совместимый endpoint; нужен API-ключ OpenCode Console "
-            "(переменная OPENCODE_API_KEY или ключ из консоли)."
+            "Бесплатная модель OpenCode Console (DeepSeek V4.1 Flash 1214 Free). "
+            "Бесплатные модели OpenCode доступны только внутри OpenCode: если "
+            "установлен и авторизован OpenCode CLI, веб-приложение автоматически "
+            "использует локальный мост без инструментов; для внешнего API нужны "
+            "подписка OpenCode Go или платный баланс (API-ключ Console)."
         ),
         "models": [
             {
@@ -376,16 +388,167 @@ def public_config(config: dict[str, Any]) -> dict[str, Any]:
     return {key: value for key, value in config.items() if key != "api_key"}
 
 
+def is_opencode_free_model(model: str) -> bool:
+    model = (model or "").strip()
+    return bool(model) and (
+        model.endswith("-free") or model in OPENCODE_EXTRA_FREE_MODELS
+    )
+
+
+def opencode_cli_command() -> list[str] | None:
+    """Return a command prefix for the local OpenCode CLI, if installed."""
+    candidates: list[Path] = []
+    explicit = os.environ.get("OPENCODE_CLI_PATH", "").strip()
+    if explicit:
+        candidates.append(Path(explicit))
+    for name in ("opencode.exe", "opencode"):
+        found = shutil.which(name)
+        if not found:
+            continue
+        path = Path(found)
+        candidates.append(path)
+        candidates.append(
+            path.parent
+            / "node_modules"
+            / "@opencode"
+            / "cli"
+            / "bin"
+            / "opencode.exe"
+        )
+        candidates.append(
+            path.parent.parent
+            / "node_modules"
+            / "@opencode"
+            / "cli"
+            / "bin"
+            / "opencode.exe"
+        )
+    home = Path.home()
+    candidates.extend(
+        [
+            home / ".opencode" / "bin" / "opencode.exe",
+            home / ".opencode" / "bin" / "opencode",
+            home
+            / "AppData"
+            / "Roaming"
+            / "npm"
+            / "node_modules"
+            / "@opencode"
+            / "cli"
+            / "bin"
+            / "opencode.exe",
+        ]
+    )
+    seen: set[str] = set()
+    for candidate in candidates:
+        key = str(candidate)
+        if key in seen:
+            continue
+        seen.add(key)
+        try:
+            if not candidate.is_file():
+                continue
+        except OSError:
+            continue
+        if os.name == "nt":
+            suffix = candidate.suffix.lower()
+            if suffix == ".exe":
+                return [str(candidate)]
+            if suffix in {".cmd", ".bat"}:
+                comspec = os.environ.get("COMSPEC") or "cmd.exe"
+                return [comspec, "/d", "/s", "/c", str(candidate)]
+        elif os.access(candidate, os.X_OK):
+            return [str(candidate)]
+    return None
+
+
+def opencode_bridge_ready() -> bool:
+    return bool(opencode_cli_command()) and OPENCODE_AGENT_PATH.is_file()
+
+
+def describe_connection(config: dict[str, Any]) -> dict[str, str]:
+    provider = str(config.get("provider") or "").strip()
+    model = str(config.get("model") or "").strip()
+    if provider == "opencode" and is_opencode_free_model(model):
+        if opencode_bridge_ready():
+            return {
+                "mode": "opencode_cli",
+                "label": (
+                    "OpenCode CLI — бесплатная модель внутри OpenCode "
+                    "(локальный мост без инструментов)"
+                ),
+                "warning": "",
+            }
+        return {
+            "mode": "http",
+            "label": "OpenAI-совместимый HTTP endpoint",
+            "warning": (
+                "Бесплатные модели OpenCode доступны только внутри OpenCode: "
+                "внешний API возвращает HTTP 429. Установите и авторизуйте "
+                "OpenCode CLI (тогда используется локальный мост), оформите "
+                "OpenCode Go/пополните баланс или выберите другого провайдера "
+                "с API-ключом."
+            ),
+        }
+    return {
+        "mode": "http",
+        "label": "OpenAI-совместимый HTTP endpoint",
+        "warning": "",
+    }
+
+
+def _error_hint(status_code: int, detail: str) -> str:
+    low = (detail or "").lower()
+    if status_code == 429 and (
+        "free usage limit" in low or "free models work in opencode" in low
+    ):
+        return (
+            "Бесплатные модели OpenCode доступны только внутри OpenCode; "
+            "используйте локальный мост OpenCode CLI, подписку OpenCode Go "
+            "или другого провайдера."
+        )
+    if status_code == 402 or "balance is empty" in low:
+        return (
+            "Пополните баланс OpenCode Console или выберите бесплатную "
+            "модель/другого провайдера."
+        )
+    if status_code == 403 and (
+        "entitlement" in low or "subscription" in low or " opencode go" in low
+    ):
+        return (
+            "Нужна активная подписка OpenCode Go для этого рабочего "
+            "пространства или другой провайдер."
+        )
+    if status_code in (401, 403):
+        return "Проверьте API-ключ и его права доступа."
+    return ""
+
+
 def build_client(
     config: dict[str, Any],
     *,
     transport: httpx.BaseTransport | None = None,
     timeout_seconds: float | None = None,
-) -> "ExternalLLMClient":
+    prefer_local_bridge: bool = False,
+) -> "ExternalLLMClient | OpenCodeCLIClient":
     if not config.get("configured"):
         raise ExternalLLMError(
             "Внешняя LLM не настроена: укажите провайдера, модель и API-ключ."
         )
+    if (
+        prefer_local_bridge
+        and transport is None
+        and str(config.get("provider") or "").strip() == "opencode"
+        and is_opencode_free_model(str(config.get("model") or ""))
+        and OPENCODE_AGENT_PATH.is_file()
+    ):
+        command = opencode_cli_command()
+        if command:
+            return OpenCodeCLIClient(
+                config,
+                timeout_seconds=timeout_seconds,
+                cli_command=command,
+            )
     return ExternalLLMClient(
         config,
         transport=transport,
@@ -512,10 +675,14 @@ class ExternalLLMClient:
             response = self._post(payload)
         if response.status_code >= 400:
             detail = self._error_detail(response, self.api_key)
-            raise ExternalLLMError(
+            message = (
                 f"Внешняя LLM вернула HTTP {response.status_code}"
                 + (f": {detail}" if detail else ".")
             )
+            hint = _error_hint(response.status_code, detail)
+            if hint:
+                message += " " + hint
+            raise ExternalLLMError(message)
         try:
             data = response.json()
         except ValueError as exc:
@@ -535,6 +702,248 @@ class ExternalLLMClient:
             )
         content = str(content or "")
         if not content.strip():
+            raise ExternalLLMError("Внешняя LLM вернула пустой ответ.")
+        return {
+            "choices": [{"message": {"content": content}}],
+            "model": self.model,
+            "backend": self.backend_name,
+        }
+
+    def check_connection(self) -> str:
+        result = self.create_chat_completion(
+            messages=[
+                {
+                    "role": "user",
+                    "content": "Ответь одним коротким словом: ок",
+                }
+            ],
+            temperature=0.0,
+            max_tokens=8,
+            response_format=None,
+        )
+        content = result["choices"][0]["message"]["content"].strip()
+        return content[:200] or "ок"
+
+
+class OpenCodeCLIClient:
+    """Local bridge to the authenticated OpenCode CLI for free OpenCode models.
+
+    Free OpenCode models are rejected by the external HTTP API (HTTP 429) and
+    are only available inside OpenCode. The bridge runs a restricted, no-tools
+    ``rag_answer`` agent through the installed OpenCode CLI and parses its
+    JSON event stream. Retrieval and all RAG data stay local; only the final
+    prompt is passed to the same approved OpenCode model.
+    """
+
+    def __init__(
+        self,
+        config: dict[str, Any],
+        *,
+        timeout_seconds: float | None = None,
+        cli_command: list[str] | None = None,
+    ):
+        self.provider = str(config.get("provider") or "").strip()
+        self.model = str(config.get("model") or "").strip()
+        self.api_key = str(config.get("api_key") or "").strip()
+        self.base_url = str(config.get("base_url") or "").strip().rstrip("/")
+        if not (self.provider and self.model and self.api_key and self.base_url):
+            raise ExternalLLMError(
+                "Внешняя LLM не настроена: укажите провайдера, модель и API-ключ."
+            )
+        if not valid_model_id(self.model):
+            raise ExternalLLMError("Некорректный идентификатор модели.")
+        self.cli_command = list(cli_command or opencode_cli_command() or [])
+        if not self.cli_command:
+            raise ExternalLLMError(
+                "OpenCode CLI не найден; установите OpenCode или выберите "
+                "другого провайдера."
+            )
+        if not OPENCODE_AGENT_PATH.is_file():
+            raise ExternalLLMError(
+                "Агент OpenCode для RAG не найден: "
+                f"{OPENCODE_AGENT_PATH}."
+            )
+        self.timeout_seconds = parse_timeout(
+            timeout_seconds
+            if timeout_seconds is not None
+            else config.get("timeout_seconds")
+        )
+        self.backend_name = f"external:{self.provider}/{self.model}"
+        self.connection_mode = "opencode_cli"
+        self._deadline = time.monotonic() + self.timeout_seconds
+        try:
+            OPENCODE_SAFE_READ_DIR.mkdir(parents=True, exist_ok=True)
+            keep = OPENCODE_SAFE_READ_DIR / ".keep"
+            if not keep.exists():
+                keep.write_text("SAFE\n", encoding="utf-8")
+        except OSError as exc:
+            raise ExternalLLMError(
+                "Не удалось подготовить локальный каталог для OpenCode CLI."
+            ) from exc
+
+    def _remaining(self) -> float:
+        remaining = self._deadline - time.monotonic()
+        if remaining <= 0.5:
+            raise ExternalLLMError(
+                "Внешняя LLM не ответила в отведённое время."
+            )
+        return remaining
+
+    @staticmethod
+    def _content_text(content: Any) -> str:
+        if isinstance(content, list):
+            return "".join(
+                str(part.get("text", "")) if isinstance(part, dict) else str(part)
+                for part in content
+            )
+        return str(content or "")
+
+    @classmethod
+    def _build_prompt(cls, messages: list[dict[str, Any]]) -> str:
+        parts: list[str] = []
+        for message in messages:
+            if not isinstance(message, dict):
+                continue
+            role = str(message.get("role") or "user").strip().lower()
+            content = cls._content_text(message.get("content")).strip()
+            if not content:
+                continue
+            if role == "system":
+                parts.append("Инструкции системы:\n" + content)
+            elif role == "assistant":
+                parts.append("Предыдущий ответ ассистента:\n" + content)
+            else:
+                parts.append("Сообщение пользователя:\n" + content)
+        return "\n\n".join(parts).strip()
+
+    def _parse_output(self, completed: subprocess.CompletedProcess) -> str:
+        texts: list[str] = []
+        errors: list[tuple[Any, str, Any]] = []
+        for raw_line in (completed.stdout or "").splitlines():
+            line = raw_line.strip()
+            if not line:
+                continue
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(event, dict):
+                continue
+            event_type = event.get("type")
+            if event_type == "text":
+                part = event.get("part") or {}
+                text = part.get("text") if isinstance(part, dict) else None
+                if isinstance(text, str):
+                    texts.append(text)
+            elif event_type == "error":
+                error = event.get("error") or {}
+                if isinstance(error, dict):
+                    message = str(
+                        error.get("message") or error.get("type") or ""
+                    )
+                    errors.append(
+                        (
+                            error.get("status"),
+                            message,
+                            error.get("retryAfterMs"),
+                        )
+                    )
+                else:
+                    errors.append((None, str(error), None))
+        if errors:
+            status, detail, retry_after = errors[-1]
+            detail = _sanitize(detail, self.api_key).strip().replace("\n", " ")[:300]
+            try:
+                status_code = int(status) if status is not None else 0
+            except (TypeError, ValueError):
+                status_code = 0
+            message = "Внешняя LLM OpenCode"
+            if status_code:
+                message += f" вернула HTTP {status_code}"
+            if detail:
+                message += f": {detail}"
+            else:
+                message += " вернула ошибку."
+            hint = _error_hint(status_code, detail)
+            if hint:
+                message += " " + hint
+            try:
+                retry_ms = float(retry_after)
+            except (TypeError, ValueError):
+                retry_ms = 0.0
+            if retry_ms > 0:
+                minutes = max(1, int(round(retry_ms / 60000)))
+                message += f" Повторите примерно через {minutes} мин."
+            raise ExternalLLMError(message)
+        if not texts:
+            stderr = _sanitize(str(completed.stderr or ""), self.api_key)
+            stderr = stderr.strip().replace("\n", " ")[:200]
+            if completed.returncode:
+                raise ExternalLLMError(
+                    "OpenCode CLI завершился с кодом "
+                    f"{completed.returncode}"
+                    + (f": {stderr}" if stderr else ".")
+                )
+            raise ExternalLLMError(
+                "Внешняя LLM OpenCode CLI не вернула текст ответа."
+            )
+        return "".join(texts).strip()
+
+    def create_chat_completion(
+        self,
+        *,
+        messages: list[dict[str, Any]],
+        temperature: float = 0.1,
+        max_tokens: int = 768,
+        response_format: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        if not messages:
+            raise ExternalLLMError("Пустой запрос к внешней LLM.")
+        prompt = self._build_prompt(messages)
+        if not prompt:
+            raise ExternalLLMError("Пустой запрос к внешней LLM.")
+        if len(prompt) > MAX_CLI_PROMPT_CHARS:
+            raise ExternalLLMError(
+                "Запрос к внешней LLM превышает допустимый размер."
+            )
+        remaining = self._remaining()
+        command = [
+            *self.cli_command,
+            "run",
+            "--format",
+            "json",
+            "--archived",
+            "--agent",
+            OPENCODE_AGENT_ID,
+            "-m",
+            f"{self.provider}/{self.model}",
+            "--title",
+            "Chemistry RAG tutor",
+            prompt,
+        ]
+        run_kwargs: dict[str, Any] = {
+            "capture_output": True,
+            "text": True,
+            "encoding": "utf-8",
+            "errors": "replace",
+            "timeout": max(1.0, remaining),
+            "cwd": str(ROOT),
+            "stdin": subprocess.DEVNULL,
+        }
+        if os.name == "nt" and hasattr(subprocess, "CREATE_NO_WINDOW"):
+            run_kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW
+        try:
+            completed = subprocess.run(command, **run_kwargs)
+        except subprocess.TimeoutExpired as exc:
+            raise ExternalLLMError(
+                "Внешняя LLM не ответила в отведённое время."
+            ) from exc
+        except OSError as exc:
+            raise ExternalLLMError(
+                "Не удалось запустить локальный OpenCode CLI."
+            ) from exc
+        content = self._parse_output(completed)
+        if not content:
             raise ExternalLLMError("Внешняя LLM вернула пустой ответ.")
         return {
             "choices": [{"message": {"content": content}}],
