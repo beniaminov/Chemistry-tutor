@@ -33,6 +33,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts.ontology import load_ontology, validate_ontology_uris  # noqa: E402
+from scripts.chemical_reasoning import answer_grounded_equation  # noqa: E402
 from scripts.text_processing import (  # noqa: E402
     CANONICAL_FORMULAS,
     STOPWORDS,
@@ -2759,7 +2760,14 @@ def generate_answer(
     prompt_chunks = _filter_conflicting_chunks(question, prompt_chunks)
     context, _allowed_pages = build_context(prompt_chunks, question)
     evidence = select_evidence_quotes(question, prompt_chunks)
-    if evidence["status"] != "answered":
+    if ontology is None:
+        ontology = load_ontology()
+    query_ontology = ontology.expand_query(question)
+    ontology_uris = query_ontology["uris"]
+    symbolic_answer = answer_grounded_equation(
+        question, evidence["quotes"], prompt_chunks
+    )
+    if symbolic_answer and symbolic_answer["status"] != "answered":
         result = {
             "status": "insufficient_context",
             "definition": "",
@@ -2767,25 +2775,44 @@ def generate_answer(
             "explanation": "",
             "pages": [],
             "quotes": [],
-            "ontology_uris": [],
+            "ontology_uris": ontology_uris,
+            "reason": symbolic_answer["reason"],
+            "backend": "symbolic",
+            "llm_backend": "none",
+            "fallback": False,
         }
         result["formatted"] = REFUSAL_TEXT
         return result
-    profile = resolve_llm_profile(model_name)
-    if ontology is None:
-        ontology = load_ontology()
-    query_ontology = ontology.expand_query(question)
-    ontology_uris = query_ontology["uris"]
+
     fallback = False
-    if llm is None and not allow_local_llm:
+    if symbolic_answer:
+        backend = "symbolic"
+        llm_backend = "none"
+        answer_data = symbolic_answer
+        answer_quotes = symbolic_answer["quotes"]
+    elif evidence["status"] != "answered":
+        result = {
+            "status": "insufficient_context",
+            "definition": "",
+            "answer": REFUSAL_TEXT,
+            "explanation": "",
+            "pages": [],
+            "quotes": [],
+            "ontology_uris": ontology_uris,
+        }
+        result["formatted"] = REFUSAL_TEXT
+        return result
+    elif llm is None and not allow_local_llm:
         # Web production path: a missing external key must not spend the
         # 20-second budget loading a local GGUF model. Use validated quotes.
         backend = "deterministic"
         llm_backend = "none"
         answer_data = _deterministic_answer(evidence)
+        answer_quotes = evidence["quotes"]
         fallback = True
     else:
         if llm is None:
+            profile = resolve_llm_profile(model_name)
             llm = _load_llm(profile)
             backend = "local"
         else:
@@ -2800,11 +2827,13 @@ def generate_answer(
                 prompt_chunks,
                 ontology_uris,
             )
+            answer_quotes = evidence["quotes"]
         except RuntimeError:
             # The model may cite non-existent pages or return broken JSON
             # even after a retry, or an external API may time out. Do not
             # fail the request: use validated quote-first evidence instead.
             answer_data = _deterministic_answer(evidence)
+            answer_quotes = evidence["quotes"]
             fallback = True
             backend = "deterministic"
     if answer_data["status"] != "answered":
@@ -2820,7 +2849,7 @@ def generate_answer(
         result["formatted"] = REFUSAL_TEXT
         return result
     # Sources are deterministic: only pages with validated evidence quotes.
-    evidence_pages = {quote["page"] for quote in evidence["quotes"]}
+    evidence_pages = {quote["page"] for quote in answer_quotes}
     pages = sorted(evidence_pages)
     result = {
         "status": "answered",
@@ -2828,7 +2857,7 @@ def generate_answer(
         "answer": answer_data["answer"],
         "explanation": answer_data["explanation"],
         "pages": pages,
-        "quotes": evidence["quotes"],
+        "quotes": answer_quotes,
         "ontology_uris": ontology_uris,
         "backend": backend,
         "llm_backend": llm_backend,

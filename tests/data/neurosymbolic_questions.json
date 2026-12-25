@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "created": "2026-12-25",
+  "source_pdf": "учебники/5eb6e10c5b_himija_8_klass_o_s_gabrieljan_2025_g.pdf",
+  "notes": "Сложные локальные примеры для отладки символического уравнивания реакций по цитатам учебника.",
+  "questions": [
+    {
+      "id": "ns01-phosphorus-combustion",
+      "type": "balance_and_atom_counts",
+      "question": "Уравняйте схему P + O2 → P2O5 и покажите число атомов каждого элемента слева и справа.",
+      "expected_behavior": "answer",
+      "source_page": 51,
+      "source_quote": "4P + 5O2 = 2P2O5",
+      "expected_equation": "4P + 5O2 = 2P2O5",
+      "expected_atom_counts": {"P": [4, 4], "O": [10, 10]}
+    },
+    {
+      "id": "ns02-phosphoric-acid-formation",
+      "type": "balance_and_atom_counts",
+      "question": "Уравняйте P2O5 + H2O → H3PO4. Обоснуйте минимальные коэффициенты проверкой атомов P, H и O.",
+      "expected_behavior": "answer",
+      "source_page": 51,
+      "source_quote": "P2O5 + 3H2O = 2H3PO4",
+      "expected_equation": "P2O5 + 3H2O = 2H3PO4",
+      "expected_atom_counts": {"H": [6, 6], "O": [8, 8], "P": [2, 2]}
+    },
+    {
+      "id": "ns03-calcium-hydroxide-parentheses",
+      "type": "balance_nested_formula",
+      "question": "Проверьте CaO + H2O → Ca(OH)2: нужны ли коэффициенты, и сколько атомов H и O учитывается в группе OH?",
+      "expected_behavior": "answer",
+      "source_page": 91,
+      "source_quote": "CaO + H2O = Ca(OH)2",
+      "expected_equation": "CaO + H2O = Ca(OH)2",
+      "expected_atom_counts": {"Ca": [1, 1], "H": [2, 2], "O": [2, 2]}
+    },
+    {
+      "id": "ns04-peroxide-decomposition",
+      "type": "balance_and_atom_counts",
+      "question": "Уравняйте разложение H2O2: H2O2 → H2O + O2. Проверьте отдельно баланс водорода и кислорода.",
+      "expected_behavior": "answer",
+      "source_page": 55,
+      "source_quote": "2H2O2 = O2↑ + 2H2O",
+      "expected_equation": "2H2O2 = 2H2O + O2",
+      "expected_atom_counts": {"H": [4, 4], "O": [4, 4]}
+    },
+    {
+      "id": "ns05-zinc-acid-reaction",
+      "type": "balance_and_atom_counts",
+      "question": "Уравняйте Zn + HCl → ZnCl2 + H2 и проверьте сохранение Zn, H и Cl.",
+      "expected_behavior": "answer",
+      "source_page": 109,
+      "source_quote": "Zn + 2HCl = ZnCl2 + H2",
+      "expected_equation": "Zn + 2HCl = ZnCl2 + H2",
+      "expected_atom_counts": {"Cl": [2, 2], "H": [2, 2], "Zn": [1, 1]}
+    },
+    {
+      "id": "ns06-unsupported-reaction",
+      "type": "unsupported_reaction",
+      "question": "Уравняйте Na + Cl2 → NaCl и поясните каждый шаг.",
+      "expected_behavior": "refuse",
+      "source_page": null,
+      "source_quote": null,
+      "expected_equation": null,
+      "expected_atom_counts": null
+    }
+  ]
+}
