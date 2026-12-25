@@ -432,6 +432,12 @@ class TextProcessingTests(unittest.TestCase):
         atoms = text_processing.tokenize_ru("атомы атомов")
         self.assertEqual(atoms, ["атом", "атом"])
 
+    def test_tokenize_ru_keeps_alkali_noun_in_oblique_forms(self):
+        self.assertEqual(
+            text_processing.tokenize_ru("щёлочи щелочи щёлочью щелочами"),
+            ["щелочь", "щелочь", "щелочь", "щелочь"],
+        )
+
 
 class OntologyTests(unittest.TestCase):
     def test_load_and_expand(self):
@@ -528,6 +534,12 @@ class RetrievalTests(unittest.TestCase):
             ontology=ontology,
         )
         self.assertEqual(order, [0])
+
+    def test_prepare_query_drops_definition_task_words(self):
+        ontology = ontology_module.load_ontology()
+        self.assertEqual(rag._query_terms("Определение щёлочи"), ["щелочь"])
+        info = rag.prepare_query("Определение щёлочи", None, ontology)
+        self.assertEqual(info["bm25_tokens"], ["щелочь"])
 
     def test_prepare_query_adds_ontology_formula_tokens(self):
         ontology = ontology_module.load_ontology()
@@ -643,6 +655,76 @@ class RetrievalTests(unittest.TestCase):
         self.assertEqual(evidence["quotes"][0]["page"], 133)
         self.assertEqual(evidence["quotes"][0]["chunk_id"], "wiki:atom")
         self.assertEqual(evidence["quotes"][0]["text"], ATOM_DEFINITION)
+
+    def test_select_evidence_quotes_accepts_verified_wiki_card_with_synonym_quote(self):
+        chunks = [
+            {
+                "page": 92,
+                "source_pages": [92],
+                "chunk_id": "wiki:soda",
+                "heading": "Сода",
+                "source_type": "wiki",
+                "text": (
+                    "Гидроксид натрия — это NaOH; его также называют "
+                    "едким натром."
+                ),
+                "quotes": [{"text": "Гидроксид натрия NaOH", "page": 92}],
+                "ontology_uris": [],
+                "dense_score": 0.0,
+            },
+            {
+                "page": 80,
+                "chunk_id": "chunk-80",
+                "text": (
+                    "Из неё получают соду, хлор, хлороводород, "
+                    "гидроксид натрия, металлический натрий."
+                ),
+                "dense_score": 0.8,
+            },
+        ]
+        evidence = rag.select_evidence_quotes(
+            "Что такое сода?",
+            chunks,
+            ontology=ontology_module.load_ontology(),
+        )
+        self.assertEqual(evidence["status"], "answered")
+        self.assertEqual(evidence["quotes"][0]["chunk_id"], "wiki:soda")
+        self.assertEqual(evidence["quotes"][0]["page"], 92)
+        self.assertEqual(evidence["quotes"][0]["text"], "Гидроксид натрия NaOH")
+
+    def test_select_evidence_quotes_prefers_definition_for_definition_question(self):
+        chunks = [
+            {
+                "page": 106,
+                "chunk_id": "chunk-106",
+                "chunk_type": "text",
+                "text": (
+                    "Реакция между щелочью и кислотой называется реакцией "
+                    "нейтрализации: Ba(OH)2 + 2HNO3 = Ba(NO3)2 + 2H2O."
+                ),
+                "dense_score": 0.8,
+            },
+            {
+                "page": 91,
+                "chunk_id": "chunk-91",
+                "chunk_type": "text",
+                "text": (
+                    "По растворимости в воде все основания делят на две "
+                    "группы: растворимые основания, или щёлочи, и "
+                    "нерастворимые основания."
+                ),
+                "dense_score": 0.8,
+            },
+        ]
+        evidence = rag.select_evidence_quotes(
+            "Определение щёлочи",
+            chunks,
+            ontology=ontology_module.load_ontology(),
+        )
+        self.assertEqual(evidence["status"], "answered")
+        self.assertEqual(evidence["quotes"][0]["page"], 91)
+        self.assertIn("или щёлочи", evidence["quotes"][0]["text"])
+        self.assertNotIn(106, [quote["page"] for quote in evidence["quotes"]])
 
     def test_select_evidence_quotes_prefers_specific_phrase_over_generic_wiki(self):
         acid_quote = (

@@ -307,22 +307,32 @@
       "title": "Сода",
       "aliases": [
         "Сода",
-        "NaOH"
+        "NaOH",
+        "Гидроксид натрия"
       ],
       "definition": "Гидроксид натрия — это NaOH; его также называют едким натром.",
       "source_pages": [
         92
       ],
-      "quote": "Это поваренная соль, сода, перманганат калия (марганцовка).",
+      "quote": "Гидроксид натрия NaOH",
       "ontology_uris": [],
-      "status": "draft",
-      "verified_by": "",
-      "verified_at": "",
+      "status": "verified",
+      "verified_by": "admin",
+      "verified_at": "2026-12-25",
       "topic": "Щёлочи",
       "notes": "Черновик сгенерирован из активного индекса; требуется проверка администратором.",
       "ontology_links": [],
       "examples": [],
-      "relations": []
+      "relations": [],
+      "provenance": {
+        "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
+        "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+        "collection": "chemistry_grade8_8d2af059dcc1",
+        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "quote_sha256": "d6aad13b511fccf05c12983b35405d7072eb5f57c493a4e4113fbbef14b12e18",
+        "captured_by": "admin",
+        "captured_at": "2026-12-25"
+      }
     }
   ]
 }

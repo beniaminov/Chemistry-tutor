@@ -409,7 +409,21 @@ def lemmatize_token(token: str) -> str:
     parsed = morph.parse(token)
     if not parsed:
         return token
-    normal = parsed[0].normal_form
+    best_score = max(parse.score for parse in parsed)
+    best_parses = [
+        parse for parse in parsed if parse.score >= best_score - 1e-9
+    ]
+    # Morphological ambiguity with equal probabilities (e.g. "щелочи" also
+    # parses as an imperative verb) should resolve to the nominal reading.
+    chosen = next(
+        (
+            parse
+            for parse in best_parses
+            if parse.tag.POS in {"NOUN", "ADJF", "PRTF", "NUMR"}
+        ),
+        best_parses[0],
+    )
+    normal = chosen.normal_form
     return normal.replace("ё", "е")
 
 

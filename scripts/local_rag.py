@@ -145,6 +145,20 @@ GENERIC_QUERY_TERMS = frozenset(
         "покажите",
         "определить",
         "определите",
+        "определение",
+        "определения",
+        "определению",
+        "определением",
+        "понятие",
+        "понятия",
+        "понятию",
+        "понятием",
+        "термин",
+        "термина",
+        "термину",
+        "термином",
+        "термины",
+        "терминов",
         "дать",
         "дайте",
         "ответ",
@@ -1578,7 +1592,33 @@ def retrieve(
             rerank_limit=rerank_limit,
         )
         mode = "hybrid_rerank" if "hybrid_rerank" in ranked else "hybrid"
-        return ranked[mode][:LLM_MAX_CHUNKS]
+        candidates = ranked[mode]
+        if _asks_definition(question):
+            # The cross-encoder often ranks a noisy lecture chunk above the
+            # short textbook definition. For definition questions, keep the
+            # deterministically matched evidence chunk in the final five.
+            evidence = select_evidence_quotes(
+                question, ranked["hybrid"], ontology=ontology
+            )
+            if evidence.get("status") == "answered":
+                by_id = {
+                    chunk["chunk_id"]: chunk for chunk in ranked["hybrid"]
+                }
+                ordered: list[dict] = []
+                seen: set[str] = set()
+                for quote in evidence.get("quotes", []):
+                    chunk_id = quote.get("chunk_id", "")
+                    chunk = by_id.get(chunk_id)
+                    if chunk is not None and chunk_id not in seen:
+                        ordered.append(chunk)
+                        seen.add(chunk_id)
+                for chunk in candidates:
+                    chunk_id = chunk.get("chunk_id", "")
+                    if chunk_id not in seen:
+                        ordered.append(chunk)
+                        seen.add(chunk_id)
+                candidates = ordered
+        return candidates[:LLM_MAX_CHUNKS]
     finally:
         client.close()
 
@@ -1835,6 +1875,7 @@ class _EvidenceQuery:
     concepts: tuple[_EvidenceConcept, ...]
     bridges: tuple[_EvidenceBridge, ...]
     asks_formula: bool
+    asks_definition: bool = False
 
 
 def _phrase_tokens(text: str) -> tuple[str, ...]:
@@ -1881,6 +1922,14 @@ def _element_symbol_for_entry(entry, ontology) -> str | None:
     ):
         return symbol
     return None
+
+
+def _asks_definition(question: str) -> bool:
+    low = normalize_yo(question).lower()
+    return any(
+        marker in low
+        for marker in ("что такое", "определен", "поняти", "термин")
+    )
 
 
 def _build_evidence_query(question: str, ontology=None) -> _EvidenceQuery:
@@ -1954,6 +2003,7 @@ def _build_evidence_query(question: str, ontology=None) -> _EvidenceQuery:
         concepts=tuple(concepts.values()),
         bridges=tuple(bridges),
         asks_formula="формул" in normalize_yo(question).lower(),
+        asks_definition=_asks_definition(question),
     )
 
 
@@ -2019,6 +2069,36 @@ def _covered_concepts(
     return covered, tokens, canon_low
 
 
+def _appositive_definition(sentence: str, evidence_query: _EvidenceQuery) -> bool:
+    """Detect definitions like "растворимые основания, или щёлочи"."""
+    if ", или " not in sentence.lower():
+        return False
+    tokens = tokenize_ru(
+        canonicalize_formulas(sentence), remove_stopwords=False
+    )
+    for index, token in enumerate(tokens):
+        if token != "или":
+            continue
+        for concept in evidence_query.concepts:
+            for phrase in concept.phrases:
+                width = len(phrase)
+                if not width:
+                    continue
+                before = tokens[max(0, index - width) : index]
+                after = tokens[index + 1 : index + 1 + width]
+                if len(before) == width and all(
+                    _token_matches(expected, actual)
+                    for expected, actual in zip(phrase, before)
+                ):
+                    return True
+                if len(after) == width and all(
+                    _token_matches(expected, actual)
+                    for expected, actual in zip(phrase, after)
+                ):
+                    return True
+    return False
+
+
 def _sentence_score(
     sentence: str, evidence_query: _EvidenceQuery, chunk: dict
 ) -> tuple[int, int]:
@@ -2050,6 +2130,12 @@ def _sentence_score(
         for marker in ("— это", " - это", "– это", "называют", "называется", "называются")
     ):
         score += 2
+    # An appositive like "растворимые основания, или щёлочи" is a direct
+    # definition and should beat a passing mention in a reaction equation.
+    if evidence_query.asks_definition and _appositive_definition(
+        canon, evidence_query
+    ):
+        score += 4
     # Prefer a sentence with the whole phrase ("серная кислота", "поваренная
     # соль"), not just one generic word from a multi-word concept.
     for concept in evidence_query.concepts:
@@ -2061,12 +2147,13 @@ def _sentence_score(
                 break
     if chunk.get("chunk_type") in {"definition", "formula"}:
         score += 1
-    if re.search(r"[=→]|->", canon):
-        score += 1
-    # A complete equation is stronger evidence than prose that merely mentions
-    # a reaction, especially when the question asks for coefficients.
-    if "=" in canon and re.search(r"\d", canon):
-        score += 2
+    if not evidence_query.asks_definition:
+        if re.search(r"[=→]|->", canon):
+            score += 1
+        # A complete equation is stronger evidence than prose that merely
+        # mentions a reaction, especially when the question asks for coefficients.
+        if "=" in canon and re.search(r"\d", canon):
+            score += 2
     formula_present = any(
         _formula_in_tokens(formula, tokens, canon_low)
         for concept in evidence_query.concepts
@@ -2149,9 +2236,25 @@ def select_evidence_quotes(
                     continue
                 score, matched = _sentence_score(text, evidence_query, chunk)
                 if matched < required_matches or score <= 0:
-                    continue
+                    # A verified wiki card may name the concept in its title,
+                    # aliases or definition while its exact textbook quote uses
+                    # a synonym (e.g. card "Сода" quotes "Гидроксид натрия").
+                    # Accept the card only when its full validated content still
+                    # covers every required concept and does not match a
+                    # competing more specific concept (e.g. "серная кислота").
+                    chunk_text = _chunk_text_for_validation(chunk)
+                    covered, _tokens, _low = _covered_concepts(
+                        chunk_text, evidence_query
+                    )
+                    if len(covered) < required_matches:
+                        continue
+                    score, _matched = _sentence_score(
+                        chunk_text, evidence_query, chunk
+                    )
+                    if score <= 0:
+                        score = len(covered) * 2
                 # A verified wiki card is a strong source, but only when its
-                # quote actually matches the question's concept.
+                # card content actually matches the question's concept.
                 candidates.append(
                     (
                         score + 3,
