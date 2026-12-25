@@ -765,6 +765,72 @@ class WebStage5Tests(unittest.TestCase):
             audit = [json.loads(line) for line in audit_lines]
             self.assertTrue(any(item["action"] == "reindex_started" for item in audit))
 
+    def test_wiki_save_unchanged_verified_card_stays_verified(self):
+        ontology = ontology_module.load_ontology(self.ttl_path)
+        draft = wiki.generate_draft_card(
+            "Атом",
+            self.payloads,
+            ontology,
+            card_id="atom",
+            actor="editor1",
+            ontology_path=self.ttl_path,
+            path=self.cards_path,
+            audit_path=self.config.wiki_audit_path,
+        )
+        for field in ("topic", "examples", "relations"):
+            if not draft.get(field):
+                draft.pop(field, None)
+        wiki.save_wiki_cards([draft], self.cards_path)
+        verified = wiki.verify_card(
+            "atom",
+            "editor1",
+            self.cards_path,
+            payloads=self.payloads,
+            ontology=ontology,
+            ontology_path=self.ttl_path,
+            context=context_for(self.ttl_path),
+            actor="editor1",
+            audit_path=self.config.wiki_audit_path,
+        )
+        before = json.loads(json.dumps(verified))
+        with self.client() as client:
+            csrf = self.login(client, "editor1", "editorpass123")
+            form = {
+                "csrf_token": csrf,
+                "title": draft["title"],
+                "topic": "",
+                "aliases": "\n".join(draft.get("aliases", [])),
+                "definition": draft["definition"],
+                "quote": draft["quote"],
+                "source_pages": ", ".join(
+                    str(page) for page in draft["source_pages"]
+                ),
+                "ontology_uris": "\n".join(draft.get("ontology_uris", [])),
+                "examples": "",
+                "relations_json": json.dumps(
+                    draft.get("relations", []), ensure_ascii=False
+                ),
+                "notes": draft.get("notes", ""),
+            }
+            response = client.post("/admin/wiki/atom", data=form)
+            self.assertEqual(response.status_code, 303)
+            card = wiki.load_wiki_cards(self.cards_path)[0]
+            self.assertEqual(card["status"], "verified")
+            self.assertEqual(card["provenance"], before["provenance"])
+            self.assertEqual(card["ontology_links"], before["ontology_links"])
+            self.assertNotIn("topic", card)
+            self.assertNotIn("examples", card)
+            self.assertNotIn("relations", card)
+
+            response = client.post(
+                "/admin/wiki/atom", data={**form, "notes": "Только заметка"}
+            )
+            self.assertEqual(response.status_code, 303)
+            card = wiki.load_wiki_cards(self.cards_path)[0]
+            self.assertEqual(card["status"], "verified")
+            self.assertEqual(card["notes"], "Только заметка")
+            self.assertEqual(card["ontology_links"], before["ontology_links"])
+
     def test_wiki_workflow_draft_edit_verify_unpublish_recheck(self):
         with self.client() as client:
             csrf = self.login(client, "editor1", "editorpass123")

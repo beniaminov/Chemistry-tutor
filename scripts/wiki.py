@@ -724,6 +724,16 @@ def generate_draft_card(
     return card
 
 
+def _content_field_value(card: dict, field: str):
+    """Treat absent optional fields as empty values from edit forms."""
+    value = card.get(field)
+    if field == "topic":
+        return value if isinstance(value, str) else ""
+    if field in {"examples", "relations"}:
+        return value if isinstance(value, list) else []
+    return value
+
+
 def update_card(
     card_id: str,
     updates: dict,
@@ -752,9 +762,17 @@ def update_card(
     if not isinstance(candidate.get("ontology_uris"), list):
         candidate["ontology_uris"] = []
     uris = [uri for uri in candidate["ontology_uris"] if isinstance(uri, str)]
+    if "topic" in candidate and candidate.get("topic") == "" and "topic" not in target:
+        candidate.pop("topic", None)
+    for field in ("examples", "relations"):
+        if field in candidate and candidate.get(field) == [] and field not in target:
+            candidate.pop(field, None)
+    target_uris = [
+        uri for uri in target.get("ontology_uris", []) if isinstance(uri, str)
+    ]
     at = _utc_now()
     # Keep ontology link provenance synchronized with the edited URI list.
-    if "ontology_links" in candidate:
+    if "ontology_links" in candidate and uris != target_uris:
         candidate["ontology_links"] = build_ontology_links(
             uris,
             ontology,
@@ -766,7 +784,9 @@ def update_card(
     changed_fields = [
         field
         for field in CONTENT_FIELDS
-        if field in allowed and candidate.get(field) != target.get(field)
+        if field in allowed
+        and _content_field_value(candidate, field)
+        != _content_field_value(target, field)
     ]
     if changed_fields and target.get("status") == "verified":
         candidate["status"] = "draft"

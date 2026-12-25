@@ -16,3 +16,4 @@
 {"timestamp": "2026-12-23T12:50:27+00:00", "action": "llm_connection_test", "actor": "admin", "details": {"provider": "opencode", "model": "deepseek-v4.1-flash-free", "success": false}}
 {"timestamp": "2026-12-23T12:51:42+00:00", "action": "llm_settings_update", "actor": "admin", "details": {"provider": "opencode", "model": "deepseek-v4.1-flash-free", "api_key_masked": "oc_…1pO4", "base_url": "", "timeout_seconds": 12.0, "key_cleared": false}}
 {"timestamp": "2026-12-23T12:51:52+00:00", "action": "llm_connection_test", "actor": "admin", "details": {"provider": "opencode", "model": "deepseek-v4.1-flash-free", "success": false}}
+{"timestamp": "2026-12-25T05:03:03+00:00", "action": "llm_connection_test", "actor": "admin", "details": {"provider": "opencode", "model": "deepseek-v4.1-flash-free", "success": true}}
