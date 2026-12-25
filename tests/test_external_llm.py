@@ -268,6 +268,39 @@ class ExternalLLMClientTests(unittest.TestCase):
                     self.assertIn(fragment, message)
                 self.assertNotIn("oc-secret-key-123456", message)
 
+    def test_http_403_network_denial_has_network_specific_hint(self):
+        config = {
+            **self.config(),
+            "provider": "groq",
+            "model": "llama-3.3-70b-versatile",
+            "base_url": "https://api.groq.com/openai/v1",
+        }
+
+        def handler(request: httpx.Request):
+            return httpx.Response(
+                403,
+                json={
+                    "error": {
+                        "message": (
+                            "Access denied. Please check your network settings."
+                        )
+                    }
+                },
+            )
+
+        client = external_llm.build_client(
+            config, transport=httpx.MockTransport(handler)
+        )
+        with self.assertRaises(external_llm.ExternalLLMError) as context:
+            client.create_chat_completion(
+                messages=[{"role": "user", "content": "Привет"}]
+            )
+
+        self.assertIn("HTTP 403", str(context.exception))
+        self.assertIn("сетевым настройкам", str(context.exception))
+        self.assertIn("IP/сети", str(context.exception))
+        self.assertNotIn("oc-secret-key-123456", str(context.exception))
+
     def test_describe_connection_uses_cli_bridge_or_warns(self):
         config = {"provider": "opencode", "model": "deepseek-v4.1-flash-free"}
         with patch.object(external_llm, "opencode_bridge_ready", return_value=True):

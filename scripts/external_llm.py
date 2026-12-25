@@ -526,6 +526,14 @@ def _error_hint(status_code: int, detail: str) -> str:
             "Нужна активная подписка OpenCode Go для этого рабочего "
             "пространства или другой провайдер."
         )
+    if status_code == 403 and (
+        "access denied" in low or "network settings" in low
+    ):
+        return (
+            "Провайдер отклонил запрос по сетевым настройкам. Проверьте "
+            "ограничения IP/сети в панели провайдера и доступность API "
+            "из вашей сети."
+        )
     if status_code in (401, 403):
         return "Проверьте API-ключ и его права доступа."
     return ""
