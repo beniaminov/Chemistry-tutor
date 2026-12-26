@@ -333,6 +333,715 @@
         "captured_by": "admin",
         "captured_at": "2026-12-25"
       }
+    },
+    {
+      "id": "substance",
+      "title": "Вещество",
+      "aliases": [
+        "вещество",
+        "вещества",
+        "веществ",
+        "веществу",
+        "веществом"
+      ],
+      "definition": "То, из чего состоят физические тела, называется веществом.",
+      "source_pages": [
+        6
+      ],
+      "quote": "То, из чего состоят физические тела, называется веществом.",
+      "ontology_uris": [
+        "http://example.org/chemistry#Substance"
+      ],
+      "status": "verified",
+      "verified_by": "admin",
+      "verified_at": "2026-12-26",
+      "topic": "Предмет химии",
+      "notes": "Определение в рамке на с. 6; сверено с PDF и активным индексом.",
+      "ontology_links": [
+        {
+          "uri": "http://example.org/chemistry#Substance",
+          "label": "Вещество",
+          "source": "ontology",
+          "ontology_file": "учебники/химия2.ttl",
+          "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+          "linked_by": "admin",
+          "linked_at": "2026-12-26",
+          "provenance": {
+            "relation": "wiki_concept_link",
+            "ontology_uri": "http://example.org/chemistry#Substance",
+            "ontology_file": "учебники/химия2.ttl",
+            "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+            "linked_by": "admin",
+            "linked_at": "2026-12-26"
+          }
+        }
+      ],
+      "provenance": {
+        "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
+        "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+        "collection": "chemistry_grade8_8d2af059dcc1",
+        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "quote_sha256": "328771706091c704193a7e899918e1aa25c1645ec32ee63e67b55b74b99aed41",
+        "captured_by": "admin",
+        "captured_at": "2026-12-26"
+      }
+    },
+    {
+      "id": "properties-of-substances",
+      "title": "Свойства веществ",
+      "aliases": [
+        "свойства веществ",
+        "свойство вещества",
+        "свойствами веществ",
+        "свойств веществ"
+      ],
+      "definition": "Признаки, которыми характеризуется каждое конкретное вещество, называются свойствами веществ.",
+      "source_pages": [
+        6
+      ],
+      "quote": "Признаки, которыми характеризуется каждое конкретное вещество, называются свойствами веществ.",
+      "ontology_uris": [],
+      "status": "verified",
+      "verified_by": "admin",
+      "verified_at": "2026-12-26",
+      "topic": "Предмет химии",
+      "notes": "Определение в рамке на с. 6; сверено с PDF и активным индексом.",
+      "ontology_links": [],
+      "provenance": {
+        "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
+        "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+        "collection": "chemistry_grade8_8d2af059dcc1",
+        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "quote_sha256": "f76fa53012b533a63131874a8b848049e994be5911cb69791797a5db58ab91aa",
+        "captured_by": "admin",
+        "captured_at": "2026-12-26"
+      }
+    },
+    {
+      "id": "material",
+      "title": "Материал",
+      "aliases": [
+        "материал",
+        "материалы",
+        "материала",
+        "материалов",
+        "материалом"
+      ],
+      "definition": "Материал — вещество или смесь веществ, из которых изготавливается изделие.",
+      "source_pages": [
+        8
+      ],
+      "quote": "Материал — вещество или смесь веществ, из которых изготавливается изделие.",
+      "ontology_uris": [],
+      "status": "verified",
+      "verified_by": "admin",
+      "verified_at": "2026-12-26",
+      "topic": "Предмет химии",
+      "notes": "Определение в рамке на с. 8; сверено с PDF и активным индексом.",
+      "ontology_links": [],
+      "provenance": {
+        "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
+        "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+        "collection": "chemistry_grade8_8d2af059dcc1",
+        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "quote_sha256": "4e62e7c2d4b9c498760f9dac3c045f24737776da7d051f628f0c3ce8710b6cb1",
+        "captured_by": "admin",
+        "captured_at": "2026-12-26"
+      }
+    },
+    {
+      "id": "chemistry",
+      "title": "Химия",
+      "aliases": [
+        "химия",
+        "химии",
+        "химию",
+        "химией"
+      ],
+      "definition": "Химия — это наука о веществах, их свойствах и превращениях.",
+      "source_pages": [
+        8
+      ],
+      "quote": "Химия — это наука о веществах, их свойствах и превращениях.",
+      "ontology_uris": [],
+      "status": "verified",
+      "verified_by": "admin",
+      "verified_at": "2026-12-26",
+      "topic": "Предмет химии",
+      "notes": "Определение в рамке на с. 8; сверено с PDF и активным индексом.",
+      "ontology_links": [],
+      "provenance": {
+        "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
+        "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+        "collection": "chemistry_grade8_8d2af059dcc1",
+        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "quote_sha256": "be0df577a6b525b4578d31e33a283abd9ab9a26bc4a06b132fecca9532f0441a",
+        "captured_by": "admin",
+        "captured_at": "2026-12-26"
+      }
+    },
+    {
+      "id": "observation",
+      "title": "Наблюдение",
+      "aliases": [
+        "наблюдение",
+        "наблюдения",
+        "наблюдению",
+        "наблюдением"
+      ],
+      "definition": "Наблюдение — это концентрация внимания на познаваемых объектах с целью их изучения.",
+      "source_pages": [
+        12
+      ],
+      "quote": "Наблюдение — это концентрация внимания на познаваемых объектах с целью их изучения.",
+      "ontology_uris": [],
+      "status": "verified",
+      "verified_by": "admin",
+      "verified_at": "2026-12-26",
+      "topic": "Методы изучения химии",
+      "notes": "Определение в рамке на с. 12; сверено с PDF и активным индексом.",
+      "ontology_links": [],
+      "provenance": {
+        "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
+        "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+        "collection": "chemistry_grade8_8d2af059dcc1",
+        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "quote_sha256": "5a85616da815e8ac3a6f11d6fde5d736ae66edec6074fbb3443043f1216d06ad",
+        "captured_by": "admin",
+        "captured_at": "2026-12-26"
+      }
+    },
+    {
+      "id": "chemical-experiment",
+      "title": "Химический эксперимент",
+      "aliases": [
+        "химический эксперимент",
+        "химического эксперимента",
+        "химическому эксперименту",
+        "химическим экспериментом",
+        "химическом эксперименте"
+      ],
+      "definition": "Химический эксперимент — исследование, которое проводят с веществами в контролируемых условиях с целью изучения свойств веществ.",
+      "source_pages": [
+        13
+      ],
+      "quote": "Химический эксперимент — исследование, которое проводят с веществами в контролируемых условиях с целью изучения свойств веществ.",
+      "ontology_uris": [],
+      "status": "verified",
+      "verified_by": "admin",
+      "verified_at": "2026-12-26",
+      "topic": "Методы изучения химии",
+      "notes": "Определение в рамке на с. 13; сверено с PDF и активным индексом.",
+      "ontology_links": [],
+      "provenance": {
+        "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
+        "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+        "collection": "chemistry_grade8_8d2af059dcc1",
+        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "quote_sha256": "bfe06accd83a7d797640f4b63f2ec125e24b8d6af951a836253689a91b8162bd",
+        "captured_by": "admin",
+        "captured_at": "2026-12-26"
+      }
+    },
+    {
+      "id": "modeling",
+      "title": "Моделирование",
+      "aliases": [
+        "моделирование",
+        "моделирования",
+        "моделированию",
+        "моделированием"
+      ],
+      "definition": "Моделирование — это изучение объекта с помощью построения и исследования моделей.",
+      "source_pages": [
+        14
+      ],
+      "quote": "Моделирование — это изучение объекта с помощью построения и исследования моделей.",
+      "ontology_uris": [],
+      "status": "verified",
+      "verified_by": "admin",
+      "verified_at": "2026-12-26",
+      "topic": "Методы изучения химии",
+      "notes": "Определение в рамке на с. 14; сверено с PDF и активным индексом.",
+      "ontology_links": [],
+      "provenance": {
+        "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
+        "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+        "collection": "chemistry_grade8_8d2af059dcc1",
+        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "quote_sha256": "25a8b754bbaf5b19206273de466968ebeb93dc19da26e90979f9829cec36c5a5",
+        "captured_by": "admin",
+        "captured_at": "2026-12-26"
+      }
+    },
+    {
+      "id": "normal-conditions",
+      "title": "Нормальные условия",
+      "aliases": [
+        "нормальные условия",
+        "нормальных условиях",
+        "нормальным условиям",
+        "нормальными условиями",
+        "н. у."
+      ],
+      "definition": "Нормальные условия (н. у.) — это давление и температура, с которыми соотносятся значения других физических величин, зависящих от давления и температуры. Нормальные условия определены Международным союзом теоретической и прикладной химии (IUPAC): давление 101325 Па (760 мм рт. ст.) и температура 0 °С.",
+      "source_pages": [
+        15
+      ],
+      "quote": "Нормальные условия (н. у.) — это давление и температура, с которыми соотносятся значения других физических величин, зависящих от давления и температуры. Нормальные условия определены Международным союзом теоретической и прикладной химии (IUPAC): давление 101325 Па (760 мм рт. ст.) и температура 0 °С.",
+      "ontology_uris": [],
+      "status": "verified",
+      "verified_by": "admin",
+      "verified_at": "2026-12-26",
+      "topic": "Агрегатные состояния веществ",
+      "notes": "Определение в рамке на с. 15; сверено с PDF и активным индексом.",
+      "ontology_links": [],
+      "provenance": {
+        "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
+        "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+        "collection": "chemistry_grade8_8d2af059dcc1",
+        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "quote_sha256": "a5ebc421f29ab5a3ada523d32a7c3766b0e229186b1596ea1a0a2bba65fb81c2",
+        "captured_by": "admin",
+        "captured_at": "2026-12-26"
+      }
+    },
+    {
+      "id": "chemical-element",
+      "title": "Химический элемент",
+      "aliases": [
+        "химический элемент",
+        "химического элемента",
+        "химические элементы",
+        "химических элементов",
+        "химическому элементу",
+        "химическим элементом"
+      ],
+      "definition": "Определённый вид атомов называют химическим элементом.",
+      "source_pages": [
+        30
+      ],
+      "quote": "Определённый вид атомов называют химическим элементом.",
+      "ontology_uris": [
+        "http://example.org/chemistry#ChemicalElement"
+      ],
+      "status": "verified",
+      "verified_by": "admin",
+      "verified_at": "2026-12-26",
+      "topic": "Атомно-молекулярное учение. Химические элементы",
+      "notes": "Определение в рамке на с. 30; сверено с PDF и активным индексом.",
+      "ontology_links": [
+        {
+          "uri": "http://example.org/chemistry#ChemicalElement",
+          "label": "Химический элемент",
+          "source": "ontology",
+          "ontology_file": "учебники/химия2.ttl",
+          "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+          "linked_by": "admin",
+          "linked_at": "2026-12-26",
+          "provenance": {
+            "relation": "wiki_concept_link",
+            "ontology_uri": "http://example.org/chemistry#ChemicalElement",
+            "ontology_file": "учебники/химия2.ttl",
+            "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+            "linked_by": "admin",
+            "linked_at": "2026-12-26"
+          }
+        }
+      ],
+      "provenance": {
+        "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
+        "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+        "collection": "chemistry_grade8_8d2af059dcc1",
+        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "quote_sha256": "62df08d28f63d7ed564fb01e2bc3527611be34f9f0af0b4cd5f17b0765a5f45f",
+        "captured_by": "admin",
+        "captured_at": "2026-12-26"
+      }
+    },
+    {
+      "id": "simple-substance",
+      "title": "Простое вещество",
+      "aliases": [
+        "простое вещество",
+        "простые вещества",
+        "простых веществ",
+        "простого вещества",
+        "простым веществом",
+        "простому веществу"
+      ],
+      "definition": "Вещества, которые образованы атомами одного химического элемента, называют простыми веществами.",
+      "source_pages": [
+        30
+      ],
+      "quote": "Вещества, которые образованы атомами одного химического элемента, называют простыми веществами.",
+      "ontology_uris": [],
+      "status": "verified",
+      "verified_by": "admin",
+      "verified_at": "2026-12-26",
+      "topic": "Атомно-молекулярное учение. Химические элементы",
+      "notes": "Определение в рамке на с. 30; сверено с PDF и активным индексом.",
+      "ontology_links": [],
+      "provenance": {
+        "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
+        "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+        "collection": "chemistry_grade8_8d2af059dcc1",
+        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "quote_sha256": "dd4848964c5b28b78fd740085576fbe08a3a2565116e7cb1ca8e01d2ca2fd0e4",
+        "captured_by": "admin",
+        "captured_at": "2026-12-26"
+      }
+    },
+    {
+      "id": "complex-substance",
+      "title": "Сложное вещество",
+      "aliases": [
+        "сложное вещество",
+        "сложные вещества",
+        "сложных веществ",
+        "сложного вещества",
+        "сложным веществом",
+        "сложному веществу"
+      ],
+      "definition": "Вещества, образованные атомами разных химических элементов, называют сложными веществами.",
+      "source_pages": [
+        30
+      ],
+      "quote": "Вещества, образованные атомами разных химических элементов, называют сложными веществами.",
+      "ontology_uris": [],
+      "status": "verified",
+      "verified_by": "admin",
+      "verified_at": "2026-12-26",
+      "topic": "Атомно-молекулярное учение. Химические элементы",
+      "notes": "Определение в рамке на с. 30; сверено с PDF и активным индексом.",
+      "ontology_links": [],
+      "provenance": {
+        "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
+        "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+        "collection": "chemistry_grade8_8d2af059dcc1",
+        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "quote_sha256": "9eb161d237a65a37b1cee68ff8785c0a91625703f9644c2f3ab4f26a5e06775e",
+        "captured_by": "admin",
+        "captured_at": "2026-12-26"
+      }
+    },
+    {
+      "id": "allotropy",
+      "title": "Аллотропия",
+      "aliases": [
+        "аллотропия",
+        "аллотропии",
+        "аллотропией",
+        "аллотропные видоизменения",
+        "аллотропные модификации",
+        "аллотропная модификация",
+        "аллотропных модификаций"
+      ],
+      "definition": "Способность одного химического элемента образовывать несколько простых веществ называют аллотропией, а эти вещества — аллотропными видоизменениями или модификациями.",
+      "source_pages": [
+        31
+      ],
+      "quote": "Способность одного химического элемента образовывать несколько простых веществ называют аллотропией, а эти вещества — аллотропными видоизменениями или модификациями.",
+      "ontology_uris": [
+        "http://example.org/chemistry#ChemicalElement",
+        "http://example.org/chemistry#Modification"
+      ],
+      "status": "verified",
+      "verified_by": "admin",
+      "verified_at": "2026-12-26",
+      "topic": "Атомно-молекулярное учение. Химические элементы",
+      "notes": "Определение в рамке на с. 31; сверено с PDF и активным индексом.",
+      "ontology_links": [
+        {
+          "uri": "http://example.org/chemistry#ChemicalElement",
+          "label": "Химический элемент",
+          "source": "ontology",
+          "ontology_file": "учебники/химия2.ttl",
+          "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+          "linked_by": "admin",
+          "linked_at": "2026-12-26",
+          "provenance": {
+            "relation": "wiki_concept_link",
+            "ontology_uri": "http://example.org/chemistry#ChemicalElement",
+            "ontology_file": "учебники/химия2.ttl",
+            "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+            "linked_by": "admin",
+            "linked_at": "2026-12-26"
+          }
+        },
+        {
+          "uri": "http://example.org/chemistry#Modification",
+          "label": "Модификация",
+          "source": "ontology",
+          "ontology_file": "учебники/химия2.ttl",
+          "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+          "linked_by": "admin",
+          "linked_at": "2026-12-26",
+          "provenance": {
+            "relation": "wiki_concept_link",
+            "ontology_uri": "http://example.org/chemistry#Modification",
+            "ontology_file": "учебники/химия2.ttl",
+            "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+            "linked_by": "admin",
+            "linked_at": "2026-12-26"
+          }
+        }
+      ],
+      "provenance": {
+        "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
+        "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+        "collection": "chemistry_grade8_8d2af059dcc1",
+        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "quote_sha256": "735095fb17282e004652844691703dd22e39cf9a4c7e15e95fadb9a8927bdcd2",
+        "captured_by": "admin",
+        "captured_at": "2026-12-26"
+      }
+    },
+    {
+      "id": "ion",
+      "title": "Ион",
+      "aliases": [
+        "ион",
+        "ионы",
+        "иона",
+        "ионов",
+        "иону",
+        "ионом",
+        "ионам"
+      ],
+      "definition": "Ионы — это положительно или отрицательно заряженные частицы, которые образуются из атомов или групп атомов.",
+      "source_pages": [
+        33
+      ],
+      "quote": "Ионы — это положительно или отрицательно заряженные частицы, которые образуются из атомов или групп атомов.",
+      "ontology_uris": [
+        "http://example.org/chemistry#Ion"
+      ],
+      "status": "verified",
+      "verified_by": "admin",
+      "verified_at": "2026-12-26",
+      "topic": "Атомно-молекулярное учение. Химические элементы",
+      "notes": "Определение в рамке на с. 33; сверено с PDF и активным индексом.",
+      "ontology_links": [
+        {
+          "uri": "http://example.org/chemistry#Ion",
+          "label": "Ион",
+          "source": "ontology",
+          "ontology_file": "учебники/химия2.ttl",
+          "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+          "linked_by": "admin",
+          "linked_at": "2026-12-26",
+          "provenance": {
+            "relation": "wiki_concept_link",
+            "ontology_uri": "http://example.org/chemistry#Ion",
+            "ontology_file": "учебники/химия2.ttl",
+            "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+            "linked_by": "admin",
+            "linked_at": "2026-12-26"
+          }
+        }
+      ],
+      "provenance": {
+        "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
+        "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+        "collection": "chemistry_grade8_8d2af059dcc1",
+        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "quote_sha256": "10852d57c870949043ca7c95bba48af03e25bb89624c8b874c813df47a3dc94c",
+        "captured_by": "admin",
+        "captured_at": "2026-12-26"
+      }
+    },
+    {
+      "id": "relative-atomic-mass",
+      "title": "Относительная атомная масса",
+      "aliases": [
+        "относительная атомная масса",
+        "относительной атомной массы",
+        "относительную атомную массу",
+        "относительной атомной массе",
+        "относительная атомная масса элемента"
+      ],
+      "definition": "Величина, показывающая, во сколько раз масса атома данного химического элемента больше 1/12 массы атома углерода, называется относительной атомной массой.",
+      "source_pages": [
+        38
+      ],
+      "quote": "Величина, показывающая, во сколько раз масса атома данного химического элемента больше 1/12 массы атома углерода, называется относительной атомной массой.",
+      "ontology_uris": [
+        "http://example.org/chemistry#relativeAtomicMass"
+      ],
+      "status": "verified",
+      "verified_by": "admin",
+      "verified_at": "2026-12-26",
+      "topic": "Химические элементы",
+      "notes": "Определение в рамке на с. 38; сверено с PDF и активным индексом.",
+      "ontology_links": [
+        {
+          "uri": "http://example.org/chemistry#relativeAtomicMass",
+          "label": "относительная атомная масса",
+          "source": "ontology",
+          "ontology_file": "учебники/химия2.ttl",
+          "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+          "linked_by": "admin",
+          "linked_at": "2026-12-26",
+          "provenance": {
+            "relation": "wiki_concept_link",
+            "ontology_uri": "http://example.org/chemistry#relativeAtomicMass",
+            "ontology_file": "учебники/химия2.ttl",
+            "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+            "linked_by": "admin",
+            "linked_at": "2026-12-26"
+          }
+        }
+      ],
+      "provenance": {
+        "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
+        "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+        "collection": "chemistry_grade8_8d2af059dcc1",
+        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "quote_sha256": "0bb8a50a23a8cf8ecc36b69125398c3622edfc3da4518b599c3c73b64d917c7c",
+        "captured_by": "admin",
+        "captured_at": "2026-12-26"
+      }
+    },
+    {
+      "id": "chemical-formula",
+      "title": "Химическая формула",
+      "aliases": [
+        "химическая формула",
+        "химические формулы",
+        "химической формулы",
+        "химическую формулу",
+        "химических формул",
+        "химической формулой",
+        "формула вещества"
+      ],
+      "definition": "Химической формулой называют обозначение состава вещества с помощью символов химических элементов и индексов.",
+      "source_pages": [
+        39
+      ],
+      "quote": "Химической формулой называют обозначение состава вещества с помощью символов химических элементов и индексов.",
+      "ontology_uris": [],
+      "status": "verified",
+      "verified_by": "admin",
+      "verified_at": "2026-12-26",
+      "topic": "Химические формулы",
+      "notes": "Определение в рамке на с. 39; сверено с PDF и активным индексом.",
+      "ontology_links": [],
+      "provenance": {
+        "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
+        "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+        "collection": "chemistry_grade8_8d2af059dcc1",
+        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "quote_sha256": "f0667e8d440a9ef5aa37d95cb288b7f548af75c89d85367e924dcaa8871eee9b",
+        "captured_by": "admin",
+        "captured_at": "2026-12-26"
+      }
+    },
+    {
+      "id": "law-constant-composition",
+      "title": "Закон постоянства состава веществ",
+      "aliases": [
+        "закон постоянства состава веществ",
+        "закон постоянства состава",
+        "постоянство состава вещества",
+        "постоянство состава веществ",
+        "закон постоянства состава вещества"
+      ],
+      "definition": "Состав вещества независимо от способа его получения всегда остаётся постоянным.",
+      "source_pages": [
+        42
+      ],
+      "quote": "Состав вещества независимо от способа его получения всегда остаётся по- CTOAHHbIM.",
+      "ontology_uris": [
+        "http://example.org/chemistry#Substance"
+      ],
+      "status": "verified",
+      "verified_by": "admin",
+      "verified_at": "2026-12-26",
+      "topic": "Основные законы химии",
+      "notes": "Определение в рамке на с. 42; сверено с PDF и активным индексом.",
+      "ontology_links": [
+        {
+          "uri": "http://example.org/chemistry#Substance",
+          "label": "Вещество",
+          "source": "ontology",
+          "ontology_file": "учебники/химия2.ttl",
+          "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+          "linked_by": "admin",
+          "linked_at": "2026-12-26",
+          "provenance": {
+            "relation": "wiki_concept_link",
+            "ontology_uri": "http://example.org/chemistry#Substance",
+            "ontology_file": "учебники/химия2.ttl",
+            "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+            "linked_by": "admin",
+            "linked_at": "2026-12-26"
+          }
+        }
+      ],
+      "provenance": {
+        "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
+        "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+        "collection": "chemistry_grade8_8d2af059dcc1",
+        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "quote_sha256": "4f8af3be3a4205e5fc603ee08ab1258d6cd24dbb64e8274e8edb366607b9b322",
+        "captured_by": "admin",
+        "captured_at": "2026-12-26"
+      }
+    },
+    {
+      "id": "chemical-reaction",
+      "title": "Химическая реакция",
+      "aliases": [
+        "химическая реакция",
+        "химические реакции",
+        "химической реакции",
+        "химическую реакцию",
+        "химических реакций",
+        "химическим реакциям",
+        "химической реакцией"
+      ],
+      "definition": "Химическая реакция — это явление, при котором одни вещества (исходные вещества, или реагенты) превращаются в другие (продукты реакции) с новыми свойствами.",
+      "source_pages": [
+        46
+      ],
+      "quote": "Химическая реакция — это явление, при котором одни вещества (исходные вещества, или реагенты) превращаются в другие (продукты реакции) с новыми свойствами.",
+      "ontology_uris": [
+        "http://example.org/chemistry#ChemicalReaction"
+      ],
+      "status": "verified",
+      "verified_by": "admin",
+      "verified_at": "2026-12-26",
+      "topic": "Химические реакции",
+      "notes": "Определение в рамке на с. 46; сверено с PDF и активным индексом.",
+      "ontology_links": [
+        {
+          "uri": "http://example.org/chemistry#ChemicalReaction",
+          "label": "Химическая реакция",
+          "source": "ontology",
+          "ontology_file": "учебники/химия2.ttl",
+          "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+          "linked_by": "admin",
+          "linked_at": "2026-12-26",
+          "provenance": {
+            "relation": "wiki_concept_link",
+            "ontology_uri": "http://example.org/chemistry#ChemicalReaction",
+            "ontology_file": "учебники/химия2.ttl",
+            "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+            "linked_by": "admin",
+            "linked_at": "2026-12-26"
+          }
+        }
+      ],
+      "provenance": {
+        "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
+        "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+        "collection": "chemistry_grade8_8d2af059dcc1",
+        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "quote_sha256": "8dad8d8020e7d7443ee70253607c592d7a5ae788707d5362f6b95a1a2f2fdb19",
+        "captured_by": "admin",
+        "captured_at": "2026-12-26"
+      }
     }
   ]
 }

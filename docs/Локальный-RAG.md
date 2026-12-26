@@ -88,6 +88,8 @@ curl.exe -L --fail --retry 3 -o "$target\tessdata\eng.traineddata" 'https://raw.
 
 Карточки хранятся в `data/wiki_cards.json`. Кроме обязательных `source_pages`, дословной `quote`, `ontology_uris`, `verified_by`, `verified_at`, поддерживаются `topic`, `examples`, `relations`, `ontology_links` и снимок `provenance` (SHA-256 PDF, онтологии, коллекции/index signature и цитаты). Карточка попадает в контекст только при статусе `verified`, совпадении названия/синонима и актуальном снимке происхождения (`ontology_sha256` и `quote_sha256`); её цитата должна быть подстрокой проиндексированного текста на указанной странице. Устаревшие карточки скрываются из RAG и требуют `recheck`.
 
+В `data/wiki_cards.json` добавлены проверенные карточки для первых 20 определений, выделенных в учебнике в рамки (с. 6–46). Ранее существовавшие карточки `molecule`, `atom` и `valence` сохранены; для остальных 17 понятий созданы и проверены новые карточки по цитатам активного индекса с указанием страниц, тем и доступных URI онтологии.
+
 ```powershell
 .\.venv-e5\Scripts\python.exe scripts\wiki_admin.py list
 .\.venv-e5\Scripts\python.exe scripts\wiki_admin.py validate --strict
