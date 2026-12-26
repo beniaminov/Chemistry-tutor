@@ -172,6 +172,11 @@
           var answerText = answered
             ? (data.answer || "").trim()
             : (data.formatted || data.answer || "Недостаточно подтверждений в учебнике.");
+          var shortAnswer = answered ? (data.short_answer || "").trim() : "";
+          var showShortAnswer = Boolean(shortAnswer) && shortAnswer !== answerText;
+          setRichText("answer-short", shortAnswer);
+          showBlock("answer-short-block", showShortAnswer);
+          setText("answer-text-heading", showShortAnswer ? "Подробный ответ" : "Ответ");
           setRichText("answer-text", answerText);
           showBlock("answer-text-block", Boolean(answerText));
 
@@ -180,7 +185,59 @@
           showBlock("answer-explanation-block", Boolean(explanation));
 
           var quotes = Array.isArray(data.quotes) ? data.quotes : [];
-          renderList("answer-quotes", quotes, function (li, quote) {
+          var statements = Array.isArray(data.statements) ? data.statements : [];
+          renderList("answer-statements", statements, function (li, statement) {
+            li.appendChild(
+              document.createTextNode("«" + (statement.text || "") + "»")
+            );
+            var pageLinks = Array.isArray(statement.page_links)
+              ? statement.page_links
+              : [];
+            var ontologyLinks = Array.isArray(statement.ontology_links)
+              ? statement.ontology_links
+              : [];
+            if (!pageLinks.length && !ontologyLinks.length) {
+              return;
+            }
+            var links = document.createElement("div");
+            links.className = "statement-links";
+            if (pageLinks.length) {
+              links.appendChild(document.createTextNode("Учебник: "));
+              pageLinks.forEach(function (link, index) {
+                if (index > 0) {
+                  links.appendChild(document.createTextNode(", "));
+                }
+                appendLink(
+                  links,
+                  link.url || pageUrl(link.page),
+                  link.label || "с. " + link.page
+                );
+              });
+            }
+            if (ontologyLinks.length) {
+              if (pageLinks.length) {
+                links.appendChild(document.createTextNode(" · "));
+              }
+              links.appendChild(document.createTextNode("Онтология: "));
+              ontologyLinks.forEach(function (link, index) {
+                if (index > 0) {
+                  links.appendChild(document.createTextNode(", "));
+                }
+                appendLink(
+                  links,
+                  link.url || ontologyUrl(link.uri),
+                  link.label || link.uri
+                );
+              });
+            }
+            li.appendChild(links);
+          });
+          showBlock("answer-statements-block", statements.length > 0);
+
+          var relatedQuotes = Array.isArray(data.related_quotes)
+            ? data.related_quotes
+            : [];
+          renderList("answer-related-quotes", relatedQuotes, function (li, quote) {
             li.appendChild(
               document.createTextNode("«" + (quote.text || "") + "» — ")
             );
@@ -190,7 +247,32 @@
               "с. " + quote.page
             );
           });
-          showBlock("answer-quotes-block", quotes.length > 0);
+          var relatedPages = Array.isArray(data.related_page_links)
+            ? data.related_page_links
+            : [];
+          var relatedPagesNode = document.getElementById("answer-related-pages");
+          if (relatedPagesNode) {
+            relatedPagesNode.textContent = "";
+            if (relatedPages.length) {
+              relatedPagesNode.appendChild(
+                document.createTextNode("Связанные страницы: ")
+              );
+              relatedPages.forEach(function (link, index) {
+                if (index > 0) {
+                  relatedPagesNode.appendChild(document.createTextNode(", "));
+                }
+                appendLink(
+                  relatedPagesNode,
+                  link.url || pageUrl(link.page),
+                  link.label || "с. " + link.page
+                );
+              });
+            }
+          }
+          showBlock(
+            "answer-related-block",
+            relatedQuotes.length > 0 || relatedPages.length > 0
+          );
 
           var sources = Array.isArray(data.sources) ? data.sources : quotes;
           renderList("answer-sources", sources, function (li, source) {

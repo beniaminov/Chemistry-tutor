@@ -322,15 +322,31 @@ button:disabled {
   white-space: pre-wrap;
 }
 
+.answer-short {
+  font-weight: 600;
+}
+
+.statement-list,
 .quote-list,
 .source-list,
 .uri-list {
   padding-left: 1.25rem;
 }
 
+.statement-list li,
 .quote-list li,
 .source-list li {
   margin-bottom: 0.5rem;
+}
+
+.statement-links {
+  margin-top: 0.15rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.related-quote-list {
+  margin-top: 0.4rem;
 }
 
 .uri-list {

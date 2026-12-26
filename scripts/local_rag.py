@@ -96,6 +96,8 @@ MAX_TOTAL_CONTEXT_CHARS = 12000
 MAX_EXCERPT_CHARS = 600
 MAX_EXCERPT_SENTENCES = 3
 MAX_EVIDENCE_QUOTES = 3
+MAX_RELATED_QUOTES = 3
+MAX_SHORT_ANSWER_CHARS = 320
 # Question words that describe the task but are not evidence of a substance.
 GENERIC_QUERY_TERMS = frozenset(
     {
@@ -2433,6 +2435,108 @@ def select_evidence_quotes(
     }
 
 
+def select_related_quotes(
+    question: str,
+    chunks: list[dict],
+    evidence_quotes: list[dict],
+    ontology=None,
+    *,
+    evidence_query: _EvidenceQuery | None = None,
+) -> list[dict]:
+    """Select exact quotes on other retrieved pages related to the question."""
+    if not evidence_quotes:
+        return []
+    if evidence_query is None:
+        evidence_query = _build_evidence_query(question, ontology)
+    if not evidence_query.concepts:
+        return []
+    evidence_pages = {
+        quote.get("page")
+        for quote in evidence_quotes
+        if isinstance(quote.get("page"), int)
+        and not isinstance(quote.get("page"), bool)
+    }
+    evidence_texts = {
+        _normalize_for_quote(str(quote.get("text", "")))
+        for quote in evidence_quotes
+        if quote.get("text")
+    }
+    required_matches = len(evidence_query.concepts)
+    # (score, page, chunk_index, text, sentence_index, chunk)
+    candidates: list[tuple[int, int, int, str, int, dict]] = []
+    for chunk_index, chunk in enumerate(chunks):
+        pages = sorted(
+            page for page in _chunk_pages(chunk) if page not in evidence_pages
+        )
+        if not pages:
+            continue
+        chunk_pages = _chunk_pages(chunk)
+        chunk_quote_text = _chunk_text_for_quote_validation(chunk)
+        if chunk.get("source_type") == "wiki":
+            for quote_index, quote in enumerate(chunk.get("quotes", []) or []):
+                if not isinstance(quote, dict):
+                    continue
+                text = canonicalize_formulas(str(quote.get("text", "")).strip())
+                page = quote.get("page")
+                if (
+                    not text
+                    or not isinstance(page, int)
+                    or isinstance(page, bool)
+                    or page in evidence_pages
+                    or page not in chunk_pages
+                ):
+                    continue
+                normalized = _normalize_for_quote(text)
+                if len(normalized) < 8 or normalized in evidence_texts:
+                    continue
+                if normalized not in chunk_quote_text:
+                    continue
+                score, matched = _sentence_score(text, evidence_query, chunk)
+                if matched < required_matches or score <= 0:
+                    continue
+                candidates.append(
+                    (score, page, chunk_index, text, quote_index, chunk)
+                )
+            continue
+        page = pages[0]
+        canon_text = canonicalize_formulas(chunk.get("text", ""))
+        for sentence_index, sentence in enumerate(_split_sentences(canon_text)):
+            score, matched = _sentence_score(sentence, evidence_query, chunk)
+            if matched < required_matches or score <= 0:
+                continue
+            normalized = _normalize_for_quote(sentence)
+            if len(normalized) < 8 or normalized in evidence_texts:
+                continue
+            if normalized not in chunk_quote_text:
+                continue
+            candidates.append(
+                (score, page, chunk_index, sentence, sentence_index, chunk)
+            )
+    if not candidates:
+        return []
+    candidates.sort(key=lambda item: (-item[0], item[2], item[4]))
+    best_score = candidates[0][0]
+    quotes: list[dict] = []
+    seen_norm: set[str] = set()
+    for score, page, _chunk_index, text, _sentence_index, chunk in candidates:
+        if score < max(2, best_score - 1):
+            continue
+        norm = _normalize_for_quote(text)
+        if any(norm in existing or existing in norm for existing in seen_norm):
+            continue
+        seen_norm.add(norm)
+        quotes.append(
+            {
+                "text": text,
+                "page": page,
+                "chunk_id": chunk.get("chunk_id", ""),
+            }
+        )
+        if len(quotes) >= MAX_RELATED_QUOTES:
+            break
+    return quotes
+
+
 def parse_evidence_response(raw: str, chunks: list[dict]) -> dict:
     data = _extract_json_object(raw)
     status = data.get("status")
@@ -2729,7 +2833,9 @@ def _compose_answer(
         "формулы, цитаты или страницы. "
         "Шаг 2: сформулируй содержательный ответ по проверенным цитатам. "
         "Если среди цитат есть определение, скопируй его в поле definition "
-        "(иначе пустая строка). В answer дай краткий связный ответ. "
+        "(иначе пустая строка). В answer дай краткий связный ответ на вопрос "
+        "в одном-двух предложениях (до 300 символов), не пересказывая все "
+        "фрагменты. "
         "В explanation дай пояснение или пример только если они есть во "
         "фрагментах, иначе пустая строка. В pages укажи номера страниц из "
         "проверенных цитат (например, 133); не указывай номера фрагментов. "
@@ -2788,6 +2894,25 @@ def _deterministic_answer(evidence: dict) -> dict:
     }
 
 
+def _short_answer(answer: str, max_chars: int = MAX_SHORT_ANSWER_CHARS) -> str:
+    value = _normalize_ws(answer)
+    if len(value) <= max_chars:
+        return value
+    kept: list[str] = []
+    total = 0
+    for sentence in _split_sentences(value)[:2]:
+        if kept and total + len(sentence) + 1 > max_chars:
+            break
+        kept.append(sentence)
+        total += len(sentence) + 1
+    result = " ".join(kept).strip()
+    if len(result) > max_chars:
+        result = value[:max_chars].rstrip()
+    if result and result != value and not result.endswith((".", "!", "?")):
+        result = result.rstrip(",;:") + "…"
+    return result or value[:max_chars].rstrip()
+
+
 def _question_asks_ontology(question: str) -> bool:
     low = normalize_yo(question).lower()
     return "uri" in low or "онтолог" in low or "поняти" in low
@@ -2812,6 +2937,15 @@ def format_answer(result: dict, question: str = "") -> str:
             f"— «{quote['text']}» (с. {quote['page']})" for quote in quotes
         ]
         parts.append("Цитаты:\n" + "\n".join(quote_lines))
+    related_quotes = result.get("related_quotes", [])
+    if related_quotes:
+        related_lines = [
+            f"— «{quote['text']}» (с. {quote['page']})"
+            for quote in related_quotes
+        ]
+        parts.append(
+            "Цитаты с других связанных страниц:\n" + "\n".join(related_lines)
+        )
     ontology_uris = result.get("ontology_uris", [])
     if ontology_uris and _question_asks_ontology(question):
         parts.append("Онтология: " + ", ".join(ontology_uris))
@@ -2848,15 +2982,20 @@ def generate_answer(
             "explanation": "",
             "pages": [],
             "quotes": [],
+            "related_quotes": [],
+            "short_answer": "",
             "ontology_uris": [],
             "formatted": REFUSAL_TEXT,
         }
     prompt_chunks = _order_chunks_for_prompt(chunks)
     prompt_chunks = _filter_conflicting_chunks(question, prompt_chunks)
-    context, _allowed_pages = build_context(prompt_chunks, question)
-    evidence = select_evidence_quotes(question, prompt_chunks)
     if ontology is None:
         ontology = load_ontology()
+    evidence_query = _build_evidence_query(question, ontology)
+    context, _allowed_pages = build_context(prompt_chunks, question)
+    evidence = select_evidence_quotes(
+        question, prompt_chunks, ontology, evidence_query=evidence_query
+    )
     query_ontology = ontology.expand_query(question)
     ontology_uris = query_ontology["uris"]
     symbolic_answer = answer_grounded_equation(
@@ -2870,6 +3009,8 @@ def generate_answer(
             "explanation": "",
             "pages": [],
             "quotes": [],
+            "related_quotes": [],
+            "short_answer": "",
             "ontology_uris": ontology_uris,
             "reason": symbolic_answer["reason"],
             "backend": "symbolic",
@@ -2894,6 +3035,8 @@ def generate_answer(
             "explanation": "",
             "pages": [],
             "quotes": [],
+            "related_quotes": [],
+            "short_answer": "",
             "ontology_uris": ontology_uris,
         }
         result["formatted"] = REFUSAL_TEXT
@@ -2941,6 +3084,8 @@ def generate_answer(
             "explanation": "",
             "pages": [],
             "quotes": [],
+            "related_quotes": [],
+            "short_answer": "",
             "ontology_uris": [],
         }
         result["formatted"] = REFUSAL_TEXT
@@ -2948,13 +3093,25 @@ def generate_answer(
     # Sources are deterministic: only pages with validated evidence quotes.
     evidence_pages = {quote["page"] for quote in answer_quotes}
     pages = sorted(evidence_pages)
+    related_quotes = select_related_quotes(
+        question,
+        prompt_chunks,
+        answer_quotes,
+        ontology=ontology,
+        evidence_query=evidence_query,
+    )
+    short_answer = _short_answer(
+        str(answer_data.get("answer") or answer_data.get("definition") or "")
+    )
     result = {
         "status": "answered",
         "definition": answer_data["definition"],
         "answer": answer_data["answer"],
+        "short_answer": short_answer,
         "explanation": answer_data["explanation"],
         "pages": pages,
         "quotes": answer_quotes,
+        "related_quotes": related_quotes,
         "ontology_uris": ontology_uris,
         "backend": backend,
         "llm_backend": llm_backend,

@@ -987,6 +987,18 @@ class WebStage5Tests(unittest.TestCase):
                 self.assertEqual(data["page_links"][0]["url"], "/textbook/page/133")
                 self.assertEqual(data["quotes"][0]["url"], "/textbook/page/133")
                 self.assertEqual(data["sources"][0]["url"], "/textbook/page/133")
+                self.assertEqual(data["short_answer"], "Ответ: Что такое атом?")
+                statement = data["statements"][0]
+                self.assertEqual(statement["text"], ATOM_QUOTE)
+                self.assertEqual(
+                    statement["page_links"][0]["url"], "/textbook/page/133"
+                )
+                self.assertEqual(statement["ontology_links"][0]["uri"], ATOM_URI)
+                self.assertEqual(
+                    statement["ontology_links"][0]["label"], "Атом"
+                )
+                self.assertEqual(data["related_quotes"], [])
+                self.assertEqual(data["related_page_links"], [])
                 ontology_url = data["ontology_links"][0]["url"]
                 self.assertTrue(ontology_url.startswith("/ontology?uri="))
                 self.assertEqual(data["ontology_links"][0]["label"], "Атом")
@@ -1016,8 +1028,59 @@ class WebStage5Tests(unittest.TestCase):
                 app_js = client.get("/static/app.js").text
                 self.assertIn("/textbook/page/", app_js)
                 self.assertIn("/ontology?uri=", app_js)
+                chat_html = client.get("/").text
+                self.assertIn("answer-short-block", chat_html)
+                self.assertIn("answer-statements-block", chat_html)
+                self.assertIn("answer-related-block", chat_html)
         finally:
             self.config.source_pdf = original_pdf
+
+    def test_enrich_answer_links_adds_related_quotes_and_filters_ontology(self):
+        ontology = ontology_module.load_ontology()
+        enriched = web_app.enrich_answer_links(
+            {
+                "status": "answered",
+                "definition": "",
+                "answer": ATOM_QUOTE,
+                "explanation": "",
+                "pages": [133],
+                "quotes": [{"text": ATOM_QUOTE, "page": 133}],
+                "related_quotes": [{"text": MOLECULE_QUOTE, "page": 33}],
+                "ontology_uris": [ATOM_URI],
+                "formatted": ATOM_QUOTE,
+            },
+            ontology,
+        )
+        self.assertEqual(enriched["short_answer"], ATOM_QUOTE)
+        self.assertEqual(
+            enriched["statements"][0]["page_links"][0]["url"],
+            "/textbook/page/133",
+        )
+        self.assertEqual(
+            enriched["statements"][0]["ontology_links"][0]["uri"], ATOM_URI
+        )
+        self.assertEqual(
+            enriched["related_quotes"][0]["url"], "/textbook/page/33"
+        )
+        self.assertEqual(
+            enriched["related_page_links"],
+            [{"page": 33, "url": "/textbook/page/33", "label": "с. 33"}],
+        )
+        filtered = web_app.enrich_answer_links(
+            {
+                "status": "answered",
+                "definition": "",
+                "answer": ATOM_QUOTE,
+                "explanation": "",
+                "pages": [133],
+                "quotes": [{"text": ATOM_QUOTE, "page": 133}],
+                "ontology_uris": [],
+            },
+            ontology,
+        )
+        self.assertEqual(
+            filtered["statements"][0]["ontology_links"], []
+        )
 
     def test_admin_llm_rbac_csrf_and_masked_key(self):
         import scripts.external_llm as external_llm

@@ -115,6 +115,36 @@ def build_web_sources(result: dict, chunks: list[dict]) -> list[dict]:
     return sources
 
 
+def _ontology_links_for_text(
+    text: str,
+    allowed_uris: list[str],
+    ontology=None,
+) -> list[dict]:
+    """Return query-relevant ontology links found in one evidence sentence."""
+    if not text or not allowed_uris or ontology is None:
+        return []
+    allowed = set(allowed_uris)
+    entries: dict[str, dict] = {}
+    try:
+        matches = ontology.match_text(text, max_matches=12)
+    except Exception:  # noqa: BLE001 - links must not break an answer
+        matches = []
+    for match in matches:
+        uri = getattr(match, "uri", "")
+        if uri not in allowed or uri in entries:
+            continue
+        label = getattr(match, "label", "") or uri
+        entry = ontology.by_uri.get(uri)
+        if entry is not None and entry.labels:
+            label = entry.labels[0]
+        entries[uri] = {
+            "uri": uri,
+            "label": label,
+            "url": "/ontology?uri=" + quote(uri),
+        }
+    return list(entries.values())
+
+
 def enrich_answer_links(result: dict, ontology=None) -> dict:
     """Attach browser-openable URLs for textbook pages and ontology entries."""
     enriched = dict(result)
@@ -135,6 +165,64 @@ def enrich_answer_links(result: dict, ontology=None) -> dict:
             item["url"] = f"/textbook/page/{page}"
         quotes.append(item)
     enriched["quotes"] = quotes
+    allowed_uris = [
+        uri
+        for uri in result.get("ontology_uris", []) or []
+        if isinstance(uri, str) and uri
+    ]
+    statements: list[dict] = []
+    for quote_item in quotes:
+        text = str(quote_item.get("text", "")).strip()
+        page = quote_item.get("page")
+        valid_page = isinstance(page, int) and not isinstance(page, bool)
+        page_links = (
+            [{"page": page, "url": f"/textbook/page/{page}", "label": f"с. {page}"}]
+            if valid_page
+            else []
+        )
+        statements.append(
+            {
+                "text": text,
+                "page": page if valid_page else None,
+                "page_links": page_links,
+                "ontology_links": _ontology_links_for_text(
+                    text, allowed_uris, ontology
+                ),
+            }
+        )
+    enriched["statements"] = statements
+    related_quotes: list[dict] = []
+    for quote_item in result.get("related_quotes", []) or []:
+        item = dict(quote_item)
+        page = item.get("page")
+        if isinstance(page, int) and not isinstance(page, bool):
+            item["url"] = f"/textbook/page/{page}"
+        related_quotes.append(item)
+    enriched["related_quotes"] = related_quotes
+    related_page_links: list[dict] = []
+    seen_related_pages: set[int] = set()
+    for quote_item in related_quotes:
+        page = quote_item.get("page")
+        if (
+            isinstance(page, int)
+            and not isinstance(page, bool)
+            and page not in seen_related_pages
+        ):
+            seen_related_pages.add(page)
+            related_page_links.append(
+                {
+                    "page": page,
+                    "url": f"/textbook/page/{page}",
+                    "label": f"с. {page}",
+                }
+            )
+    enriched["related_page_links"] = related_page_links
+    short_answer = str(result.get("short_answer") or "").strip()
+    if not short_answer and result.get("status") == "answered":
+        short_answer = rag._short_answer(
+            str(result.get("answer") or result.get("definition") or "")
+        )
+    enriched["short_answer"] = short_answer
     sources = [dict(item) for item in result.get("sources", []) or []]
     if not sources:
         for quote_item in quotes:
@@ -250,6 +338,8 @@ def local_rag_question(question: str, *, config: WebConfig | None = None) -> dic
             "explanation": "",
             "pages": [],
             "quotes": [],
+            "related_quotes": [],
+            "short_answer": "",
             "ontology_uris": [],
             "formatted": rag.REFUSAL_TEXT,
         }
@@ -261,6 +351,8 @@ def local_rag_question(question: str, *, config: WebConfig | None = None) -> dic
             allow_local_llm=False,
             llm_error=llm_error,
         )
+    result.setdefault("related_quotes", [])
+    result.setdefault("short_answer", "")
     result.setdefault("backend", "none")
     result.setdefault("fallback", False)
     result["sources"] = build_web_sources(result, chunks)

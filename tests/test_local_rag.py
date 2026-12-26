@@ -992,6 +992,111 @@ class RetrievalTests(unittest.TestCase):
         self.assertIn("NaCl", evidence["quotes"][0]["text"])
         self.assertIn("класса солей", evidence["quotes"][0]["text"])
 
+    def test_select_related_quotes_uses_page_79_and_drops_noisy_page_114(self):
+        chunks = [
+            {
+                "page": 78,
+                "chunk_id": "chunk-78",
+                "chunk_type": "formula",
+                "text": (
+                    "Наиболее известный представитель класса солей — "
+                    "поваренная соль NaCl."
+                ),
+            },
+            {
+                "page": 79,
+                "chunk_id": "chunk-79",
+                "chunk_type": "text",
+                "text": (
+                    "Хлорид натрия имеет тривиальное название «поваренная "
+                    "соль» (синонимы: пищевая, столовая соль)."
+                ),
+            },
+            {
+                "page": 114,
+                "chunk_id": "chunk-114",
+                "chunk_type": "text",
+                "text": (
+                    "Например, чтобы доказать состав хлорида бария, необходимо "
+                    "провести качественную реакцию на ион бария с раствором "
+                    "сульфата натрия и качественную реакцию на ион хлора с "
+                    "раствором нитрата серебра: "
+                    "BaCl2 + Na2SO4 = BaSO4 + 2NaCl. "
+                    "Способы получения солей."
+                ),
+            },
+        ]
+        related = rag.select_related_quotes(
+            COMPLEX_SALT_QUESTION,
+            chunks,
+            [{"text": chunks[0]["text"], "page": 78}],
+            ontology=ontology_module.load_ontology(),
+        )
+        self.assertEqual([quote["page"] for quote in related], [79])
+        self.assertIn("поваренная соль", related[0]["text"])
+
+    def test_generate_answer_exposes_short_answer_and_related_quotes(self):
+        chunks = [
+            {
+                "page": 78,
+                "chunk_id": "chunk-78",
+                "chunk_type": "formula",
+                "text": (
+                    "Наиболее известный представитель класса солей — "
+                    "поваренная соль NaCl."
+                ),
+            },
+            {
+                "page": 79,
+                "chunk_id": "chunk-79",
+                "chunk_type": "text",
+                "text": (
+                    "Хлорид натрия имеет тривиальное название «поваренная "
+                    "соль» (синонимы: пищевая, столовая соль)."
+                ),
+            },
+            {
+                "page": 114,
+                "chunk_id": "chunk-114",
+                "chunk_type": "text",
+                "text": (
+                    "Например, чтобы доказать состав хлорида бария, необходимо "
+                    "провести качественную реакцию на ион бария с раствором "
+                    "сульфата натрия: BaCl2 + Na2SO4 = BaSO4 + 2NaCl. "
+                    "Способы получения солей."
+                ),
+            },
+        ]
+        answer_text = "Хлорид натрия NaCl — поваренная соль."
+        context, _fake = patched_model_context(
+            self,
+            [answer_json(answer=answer_text, pages=(78,))],
+        )
+        with context[0], context[1], context[2], context[3]:
+            result = rag.generate_answer(COMPLEX_SALT_QUESTION, chunks)
+        self.assertEqual(result["status"], "answered")
+        self.assertEqual(result["short_answer"], answer_text)
+        self.assertEqual(
+            [quote["page"] for quote in result["related_quotes"]], [79]
+        )
+        self.assertIn(
+            "Цитаты с других связанных страниц:", result["formatted"]
+        )
+        self.assertIn("поваренная соль", result["formatted"])
+        self.assertIn("с. 79", result["formatted"])
+
+    def test_short_answer_limits_text_to_two_sentences_and_320_chars(self):
+        first = "Первое предложение " + "а" * 130 + "."
+        second = "Второе предложение " + "б" * 120 + "."
+        third = "Третье лишнее предложение " + "в" * 60 + "."
+        text = f"{first} {second} {third}"
+        self.assertGreater(len(text), rag.MAX_SHORT_ANSWER_CHARS)
+        short = rag._short_answer(text)
+        self.assertLessEqual(len(short), rag.MAX_SHORT_ANSWER_CHARS)
+        self.assertIn(first, short)
+        self.assertIn(second, short)
+        self.assertNotIn("Третье", short)
+
     def test_promote_evidence_chunks_moves_page_78_into_final_five(self):
         candidates = [
             {
