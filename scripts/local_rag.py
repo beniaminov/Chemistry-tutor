@@ -176,6 +176,16 @@ GENERIC_QUERY_TERMS = frozenset(
         "взаимодействие",
         "взаимодействия",
         "взаимодействием",
+        "образоваться",
+        "образовываться",
+        "класс",
+        "относиться",
+        "называться",
+        "называть",
+        "быт",
+        "страница",
+        "учебник",
+        "привести",
         "горение",
         "горения",
         "горением",
@@ -1568,6 +1578,50 @@ def rank_candidates(
     return result
 
 
+def _promote_evidence_chunks(
+    question: str,
+    candidates: list[dict],
+    hybrid: list[dict],
+    ontology=None,
+) -> list[dict]:
+    """Put deterministic evidence chunks from the wider hybrid pool first."""
+    evidence_query = _build_evidence_query(question, ontology)
+    # Promotion is for definitions, multi-concept and ontology-bridge
+    # questions. A bare one-word query keeps the cross-encoder order.
+    promote_evidence = (
+        evidence_query.asks_definition
+        or len(evidence_query.concepts) > 1
+        or bool(evidence_query.bridges)
+    )
+    if not promote_evidence:
+        return candidates
+    evidence = select_evidence_quotes(
+        question,
+        hybrid,
+        ontology=ontology,
+        evidence_query=evidence_query,
+    )
+    if evidence.get("status") != "answered":
+        return candidates
+    # The cross-encoder (or rerank cut-off) can rank a noisy or tangentially
+    # related chunk above the sentence that actually supports the answer.
+    by_id = {chunk["chunk_id"]: chunk for chunk in hybrid}
+    ordered: list[dict] = []
+    seen: set[str] = set()
+    for quote in evidence.get("quotes", []):
+        chunk_id = quote.get("chunk_id", "")
+        chunk = by_id.get(chunk_id)
+        if chunk is not None and chunk_id not in seen:
+            ordered.append(chunk)
+            seen.add(chunk_id)
+    for chunk in candidates:
+        chunk_id = chunk.get("chunk_id", "")
+        if chunk_id not in seen:
+            ordered.append(chunk)
+            seen.add(chunk_id)
+    return ordered
+
+
 def retrieve(
     question: str,
     model: SentenceTransformer,
@@ -1593,32 +1647,9 @@ def retrieve(
             rerank_limit=rerank_limit,
         )
         mode = "hybrid_rerank" if "hybrid_rerank" in ranked else "hybrid"
-        candidates = ranked[mode]
-        if _asks_definition(question):
-            # The cross-encoder often ranks a noisy lecture chunk above the
-            # short textbook definition. For definition questions, keep the
-            # deterministically matched evidence chunk in the final five.
-            evidence = select_evidence_quotes(
-                question, ranked["hybrid"], ontology=ontology
-            )
-            if evidence.get("status") == "answered":
-                by_id = {
-                    chunk["chunk_id"]: chunk for chunk in ranked["hybrid"]
-                }
-                ordered: list[dict] = []
-                seen: set[str] = set()
-                for quote in evidence.get("quotes", []):
-                    chunk_id = quote.get("chunk_id", "")
-                    chunk = by_id.get(chunk_id)
-                    if chunk is not None and chunk_id not in seen:
-                        ordered.append(chunk)
-                        seen.add(chunk_id)
-                for chunk in candidates:
-                    chunk_id = chunk.get("chunk_id", "")
-                    if chunk_id not in seen:
-                        ordered.append(chunk)
-                        seen.add(chunk_id)
-                candidates = ordered
+        candidates = _promote_evidence_chunks(
+            question, ranked[mode], ranked["hybrid"], ontology=ontology
+        )
         return candidates[:LLM_MAX_CHUNKS]
     finally:
         client.close()
@@ -1877,6 +1908,7 @@ class _EvidenceQuery:
     bridges: tuple[_EvidenceBridge, ...]
     asks_formula: bool
     asks_definition: bool = False
+    asks_class: bool = False
 
 
 def _phrase_tokens(text: str) -> tuple[str, ...]:
@@ -1884,8 +1916,14 @@ def _phrase_tokens(text: str) -> tuple[str, ...]:
 
 
 def _is_formula_local_name(local_name: str) -> bool:
-    return bool(re.search(r"\d", local_name)) or (
-        len(local_name) <= 3 and local_name.isupper() and local_name.isascii()
+    return (
+        local_name in CANONICAL_FORMULAS
+        or bool(re.search(r"\d", local_name))
+        or (
+            len(local_name) <= 3
+            and local_name.isupper()
+            and local_name.isascii()
+        )
     )
 
 
@@ -1933,6 +1971,14 @@ def _asks_definition(question: str) -> bool:
     )
 
 
+def _is_generic_ontology_match(match) -> bool:
+    """Detect ontology hits caused only by task words such as "веществ"."""
+    alias_tokens = _phrase_tokens(match.matched_alias or "")
+    return bool(alias_tokens) and all(
+        token in GENERIC_QUERY_TERMS for token in alias_tokens
+    )
+
+
 def _build_evidence_query(question: str, ontology=None) -> _EvidenceQuery:
     """Build required substance groups from the ontology and question terms."""
     terms = tuple(_query_terms(question))
@@ -1947,6 +1993,15 @@ def _build_evidence_query(question: str, ontology=None) -> _EvidenceQuery:
             matches = ontology.match_text(question, max_matches=8)
         except Exception:  # noqa: BLE001
             matches = []
+    # "к какому классу веществ" must not force the generic class #Substance
+    # into every compound question when specific concepts are present. Keep
+    # the generic match when it is the only subject of the question ("Что
+    # такое вещество?").
+    specific_matches = [
+        match for match in matches if not _is_generic_ontology_match(match)
+    ]
+    if specific_matches:
+        matches = specific_matches
     concepts: dict[str, _EvidenceConcept] = {}
     for match in matches:
         entry = ontology.by_uri.get(match.uri)
@@ -1999,12 +2054,16 @@ def _build_evidence_query(question: str, ontology=None) -> _EvidenceQuery:
                 bridges.append(
                     _EvidenceBridge(_concept_from_entry(entry), tuple(element_keys))
                 )
+    question_tokens = set(
+        tokenize_ru(canonicalize_formulas(question), remove_stopwords=True)
+    )
     return _EvidenceQuery(
         terms=terms,
         concepts=tuple(concepts.values()),
         bridges=tuple(bridges),
         asks_formula="формул" in normalize_yo(question).lower(),
         asks_definition=_asks_definition(question),
+        asks_class="класс" in question_tokens,
     )
 
 
@@ -2053,12 +2112,9 @@ def _concept_matches(
     )
 
 
-def _covered_concepts(
-    sentence: str, evidence_query: _EvidenceQuery
-) -> tuple[set[str], list[str], str]:
-    canon = canonicalize_formulas(sentence)
-    tokens = tokenize_ru(canon, remove_stopwords=True)
-    canon_low = canon.lower()
+def _covered_concepts_from_tokens(
+    tokens: list[str], canon_low: str, evidence_query: _EvidenceQuery
+) -> set[str]:
     covered = {
         concept.key
         for concept in evidence_query.concepts
@@ -2067,7 +2123,20 @@ def _covered_concepts(
     for bridge in evidence_query.bridges:
         if _concept_matches(bridge.concept, tokens, canon_low):
             covered.update(bridge.element_keys)
-    return covered, tokens, canon_low
+    return covered
+
+
+def _covered_concepts(
+    sentence: str, evidence_query: _EvidenceQuery
+) -> tuple[set[str], list[str], str]:
+    canon = canonicalize_formulas(sentence)
+    tokens = tokenize_ru(canon, remove_stopwords=True)
+    canon_low = canon.lower()
+    return (
+        _covered_concepts_from_tokens(tokens, canon_low, evidence_query),
+        tokens,
+        canon_low,
+    )
 
 
 def _appositive_definition(sentence: str, evidence_query: _EvidenceQuery) -> bool:
@@ -2106,10 +2175,11 @@ def _sentence_score(
     if _is_exercise_sentence(sentence):
         return 0, 0
     canon = canonicalize_formulas(sentence)
+    canon_low = canon.lower()
     tokens = tokenize_ru(canon, remove_stopwords=True)
     if _has_competing_acid_term(tokens, list(evidence_query.terms)):
         return 0, 0
-    covered, _tokens, canon_low = _covered_concepts(canon, evidence_query)
+    covered = _covered_concepts_from_tokens(tokens, canon_low, evidence_query)
     matched = len(covered)
     if matched == 0:
         return 0, 0
@@ -2128,9 +2198,23 @@ def _sentence_score(
     low = canon.lower()
     if any(
         marker in low
-        for marker in ("— это", " - это", "– это", "называют", "называется", "называются")
+        for marker in (
+            "— это",
+            " - это",
+            "– это",
+            "называют",
+            "называется",
+            "называются",
+            "название",
+            "названия",
+            "названием",
+        )
     ):
         score += 2
+    # Questions about the class of a substance are best answered by a sentence
+    # that explicitly places it in a class (e.g. "представитель класса солей").
+    if evidence_query.asks_class and "класс" in tokens:
+        score += 4
     # An appositive like "растворимые основания, или щёлочи" is a direct
     # definition and should beat a passing mention in a reaction equation.
     if evidence_query.asks_definition and _appositive_definition(
@@ -2138,8 +2222,11 @@ def _sentence_score(
     ):
         score += 4
     # Prefer a sentence with the whole phrase ("серная кислота", "поваренная
-    # соль"), not just one generic word from a multi-word concept.
-    for concept in evidence_query.concepts:
+    # соль"), not just one generic word from a multi-word concept. Inferred
+    # bridge compounds (NaCl) contribute their labels too.
+    bridge_concepts = tuple(bridge.concept for bridge in evidence_query.bridges)
+    scoring_concepts = evidence_query.concepts + bridge_concepts
+    for concept in scoring_concepts:
         for phrase in concept.phrases:
             if len(phrase) > 1 and _phrase_in_tokens(phrase, tokens):
                 score += 4
@@ -2157,7 +2244,7 @@ def _sentence_score(
             score += 2
     formula_present = any(
         _formula_in_tokens(formula, tokens, canon_low)
-        for concept in evidence_query.concepts
+        for concept in scoring_concepts
         for formula in concept.formulas
     )
     if formula_present:
@@ -2199,10 +2286,15 @@ def _relevant_excerpt(
 
 
 def select_evidence_quotes(
-    question: str, chunks: list[dict], ontology=None
+    question: str,
+    chunks: list[dict],
+    ontology=None,
+    *,
+    evidence_query: _EvidenceQuery | None = None,
 ) -> dict:
     """Select quote-first evidence deterministically from verified cards/sentences."""
-    evidence_query = _build_evidence_query(question, ontology)
+    if evidence_query is None:
+        evidence_query = _build_evidence_query(question, ontology)
     if not evidence_query.concepts:
         return {
             "status": "insufficient_context",
@@ -2217,6 +2309,7 @@ def select_evidence_quotes(
         if not pages:
             continue
         if chunk.get("source_type") == "wiki":
+            chunk_quote_text = _chunk_text_for_quote_validation(chunk)
             for quote_index, quote in enumerate(chunk.get("quotes", []) or []):
                 if not isinstance(quote, dict):
                     continue
@@ -2233,7 +2326,7 @@ def select_evidence_quotes(
                 normalized = _normalize_for_quote(text)
                 if len(normalized) < 8:
                     continue
-                if normalized not in _chunk_text_for_quote_validation(chunk):
+                if normalized not in chunk_quote_text:
                     continue
                 score, matched = _sentence_score(text, evidence_query, chunk)
                 if matched < required_matches or score <= 0:
@@ -2270,6 +2363,7 @@ def select_evidence_quotes(
             continue
         best = None
         canon_text = canonicalize_formulas(chunk.get("text", ""))
+        chunk_quote_text = _chunk_text_for_quote_validation(chunk)
         sentences = _split_sentences(canon_text)
         options = list(enumerate(sentences))
         for snippet_index, snippet in enumerate(
@@ -2285,7 +2379,7 @@ def select_evidence_quotes(
                 # sentence that merely contains the same equation.
                 score += 1
             normalized = _normalize_for_quote(sentence)
-            if normalized not in _chunk_text_for_quote_validation(chunk):
+            if normalized not in chunk_quote_text:
                 continue
             candidate = (
                 score,

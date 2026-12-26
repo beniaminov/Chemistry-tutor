@@ -22,6 +22,11 @@ ATOM_DEFINITION = (
     "Атом — это наименьшая электронейтральная частица вещества, "
     "состоящая из ядра и электронной оболочки."
 )
+COMPLEX_SALT_QUESTION = (
+    "Какое соединение образуется при взаимодействии натрия с хлором, "
+    "к какому классу веществ оно относится, как называется эта соль в быту "
+    "и на какой странице учебника приведена её формула?"
+)
 
 
 class FakeLlama:
@@ -919,6 +924,104 @@ class RetrievalTests(unittest.TestCase):
         self.assertEqual(evidence["status"], "answered")
         self.assertEqual(evidence["quotes"][0]["page"], 78)
         self.assertIn("Поваренная соль", evidence["quotes"][0]["text"])
+
+    def test_complex_salt_question_uses_inferred_nacl_and_drops_generic_substance(self):
+        ontology = ontology_module.load_ontology()
+        evidence_query = rag._build_evidence_query(
+            COMPLEX_SALT_QUESTION, ontology
+        )
+        keys = {concept.key for concept in evidence_query.concepts}
+        self.assertNotIn(
+            f"entry:{ontology_module.CHEM.Substance}", keys
+        )
+        self.assertIn("element:Na", keys)
+        self.assertIn("element:Cl", keys)
+        self.assertIn(f"entry:{ontology_module.CHEM.Salt}", keys)
+        self.assertEqual(evidence_query.bridges[0].concept.formulas, ("NaCl",))
+        self.assertEqual(
+            set(evidence_query.bridges[0].element_keys),
+            {"element:Na", "element:Cl"},
+        )
+        self.assertTrue(evidence_query.asks_class)
+        self.assertTrue(evidence_query.asks_formula)
+        # A question only about the generic concept must keep it.
+        generic = rag._build_evidence_query("Что такое вещество?", ontology)
+        self.assertEqual(
+            {concept.key for concept in generic.concepts},
+            {f"entry:{ontology_module.CHEM.Substance}"},
+        )
+
+    def test_select_evidence_quotes_answers_complex_salt_question_on_page_78(self):
+        chunks = [
+            {
+                "page": 79,
+                "chunk_id": "chunk-79",
+                "chunk_type": "text",
+                "text": (
+                    "Хлорид натрия имеет тривиальное название «поваренная соль» "
+                    "(синонимы: пищевая, столовая соль)."
+                ),
+            },
+            {
+                "page": 124,
+                "chunk_id": "chunk-124",
+                "chunk_type": "text",
+                "text": (
+                    "Так, всем известную поваренную соль, или хлорид натрия NaCl, "
+                    "можно рассматривать как продукт взаимодействия хлора с натрием."
+                ),
+            },
+            {
+                "page": 78,
+                "chunk_id": "chunk-78",
+                "chunk_type": "formula",
+                "text": (
+                    "Наиболее известный представитель класса солей — поваренная "
+                    "соль NaCl. Её можно рассматривать как продукт замещения "
+                    "атома водорода в соляной кислоте на металл — натрий."
+                ),
+            },
+        ]
+        evidence = rag.select_evidence_quotes(
+            COMPLEX_SALT_QUESTION,
+            chunks,
+            ontology=ontology_module.load_ontology(),
+        )
+        self.assertEqual(evidence["status"], "answered")
+        self.assertEqual(evidence["quotes"][0]["page"], 78)
+        self.assertIn("NaCl", evidence["quotes"][0]["text"])
+        self.assertIn("класса солей", evidence["quotes"][0]["text"])
+
+    def test_promote_evidence_chunks_moves_page_78_into_final_five(self):
+        candidates = [
+            {
+                "page": page,
+                "chunk_id": f"chunk-{page}",
+                "text": f"Посторонний фрагмент {page}.",
+                "dense_score": 0.8,
+            }
+            for page in (151, 114, 79, 80, 124)
+        ]
+        page_78 = {
+            "page": 78,
+            "chunk_id": "chunk-78",
+            "chunk_type": "formula",
+            "text": (
+                "Наиболее известный представитель класса солей — поваренная "
+                "соль NaCl."
+            ),
+            "dense_score": 0.8,
+        }
+        promoted = rag._promote_evidence_chunks(
+            COMPLEX_SALT_QUESTION,
+            candidates,
+            [page_78] + candidates,
+            ontology=ontology_module.load_ontology(),
+        )
+        final_pages = [chunk["page"] for chunk in promoted[: rag.LLM_MAX_CHUNKS]]
+        self.assertEqual(len(final_pages), rag.LLM_MAX_CHUNKS)
+        self.assertEqual(final_pages[0], 78)
+        self.assertIn(78, final_pages)
 
     def test_build_context_uses_relevant_excerpts_and_keeps_five_fragments(self):
         long_chunk = {

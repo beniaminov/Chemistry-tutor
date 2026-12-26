@@ -17,3 +17,24 @@
 {"timestamp": "2026-12-23T12:51:42+00:00", "action": "llm_settings_update", "actor": "admin", "details": {"provider": "opencode", "model": "deepseek-v4.1-flash-free", "api_key_masked": "oc_…1pO4", "base_url": "", "timeout_seconds": 12.0, "key_cleared": false}}
 {"timestamp": "2026-12-23T12:51:52+00:00", "action": "llm_connection_test", "actor": "admin", "details": {"provider": "opencode", "model": "deepseek-v4.1-flash-free", "success": false}}
 {"timestamp": "2026-12-25T05:03:03+00:00", "action": "llm_connection_test", "actor": "admin", "details": {"provider": "opencode", "model": "deepseek-v4.1-flash-free", "success": true}}
+{"timestamp": "2026-12-25T12:14:51+00:00", "action": "llm_connection_test", "actor": "admin", "details": {"provider": "opencode", "model": "deepseek-v4.1-flash-free", "success": false}}
+{"timestamp": "2026-12-25T12:15:37+00:00", "action": "llm_connection_test", "actor": "admin", "details": {"provider": "opencode", "model": "deepseek-v4.1-flash-free", "success": false}}
+{"timestamp": "2026-12-25T12:17:27+00:00", "action": "llm_connection_test", "actor": "admin", "details": {"provider": "opencode", "model": "deepseek-v4.1-flash-free", "success": false}}
+{"timestamp": "2026-12-25T12:18:39+00:00", "action": "llm_settings_update", "actor": "admin", "details": {"provider": "groq", "model": "llama-3.3-70b-versatile", "api_key_masked": "oc_…1pO4", "base_url": "", "timeout_seconds": 12.0, "key_cleared": false}}
+{"timestamp": "2026-12-25T12:18:52+00:00", "action": "llm_connection_test", "actor": "admin", "details": {"provider": "groq", "model": "llama-3.3-70b-versatile", "success": false}}
+{"timestamp": "2026-12-25T12:40:36+00:00", "action": "llm_settings_update", "actor": "admin", "details": {"provider": "opencode", "model": "deepseek-v4.1-flash-free", "api_key_masked": "", "base_url": "", "timeout_seconds": 12.0, "key_cleared": false}}
+{"timestamp": "2026-12-25T12:41:23+00:00", "action": "llm_settings_update", "actor": "admin", "details": {"provider": "opencode", "model": "deepseek-v4.1-flash-free", "api_key_masked": "oc_…1pO4", "base_url": "", "timeout_seconds": 12.0, "key_cleared": false}}
+{"timestamp": "2026-12-25T12:41:35+00:00", "action": "llm_connection_test", "actor": "admin", "details": {"provider": "opencode", "model": "deepseek-v4.1-flash-free", "success": false}}
+{"timestamp": "2026-12-25T12:43:45+00:00", "action": "llm_connection_test", "actor": "admin", "details": {"provider": "opencode", "model": "deepseek-v4.1-flash-free", "success": false}}
+{"timestamp": "2026-12-25T12:44:57+00:00", "action": "llm_settings_update", "actor": "admin", "details": {"provider": "groq", "model": "llama-3.3-70b-versatile", "api_key_masked": "gsk…A0Bf", "base_url": "", "timeout_seconds": 12.0, "key_cleared": false}}
+{"timestamp": "2026-12-25T12:45:07+00:00", "action": "llm_connection_test", "actor": "admin", "details": {"provider": "groq", "model": "llama-3.3-70b-versatile", "success": false}}
+{"timestamp": "2026-12-25T12:55:03+00:00", "action": "llm_connection_test", "actor": "admin", "details": {"provider": "groq", "model": "llama-3.3-70b-versatile", "success": false}}
+{"timestamp": "2026-12-25T13:05:09+00:00", "action": "llm_connection_test", "actor": "admin", "details": {"provider": "groq", "model": "llama-3.3-70b-versatile", "success": false}}
+{"timestamp": "2026-12-25T13:38:06+00:00", "action": "llm_settings_update", "actor": "admin", "details": {"provider": "groq", "model": "llama-3.3-70b-versatile", "api_key_masked": "gsk…5MWr", "base_url": "", "timeout_seconds": 12.0, "key_cleared": false}}
+{"timestamp": "2026-12-25T13:38:16+00:00", "action": "llm_connection_test", "actor": "admin", "details": {"provider": "groq", "model": "llama-3.3-70b-versatile", "success": false}}
+{"timestamp": "2026-12-25T14:12:44+00:00", "action": "llm_connection_test", "actor": "admin", "details": {"provider": "groq", "model": "llama-3.3-70b-versatile", "success": false}}
+{"timestamp": "2026-12-25T14:13:48+00:00", "action": "llm_settings_update", "actor": "admin", "details": {"provider": "opencode", "model": "deepseek-v4.1-flash-free", "api_key_masked": "", "base_url": "", "timeout_seconds": 12.0, "key_cleared": true}}
+{"timestamp": "2026-12-25T14:14:09+00:00", "action": "llm_connection_test", "actor": "admin", "details": {"provider": "opencode", "model": "deepseek-v4.1-flash-free", "success": false}}
+{"timestamp": "2026-12-26T05:36:40+00:00", "action": "llm_connection_test", "actor": "admin", "details": {"provider": "opencode", "model": "deepseek-v4.1-flash-free", "success": true}}
+{"timestamp": "2026-12-26T05:39:29+00:00", "action": "llm_connection_test", "actor": "admin", "details": {"provider": "opencode", "model": "deepseek-v4.1-flash-free", "success": true}}
+{"timestamp": "2026-12-26T08:36:41+00:00", "action": "llm_connection_test", "actor": "admin", "details": {"provider": "opencode", "model": "deepseek-v4.1-flash-free", "success": true}}
