@@ -52,7 +52,11 @@
               <td><a href="/admin/wiki/{{ card.id | urlencode }}">{{ card.id }}</a></td>
               <td>{{ card.title }}</td>
               <td><span class="badge status-{{ card.status }}">{{ card.status }}</span></td>
-              <td>{{ card.source_pages | join(", ") }}</td>
+              <td>
+                {% for page in card.source_pages %}
+                  <a href="/textbook/page/{{ page }}" aria-label="Страница {{ page }} учебника">{{ page }}</a>{% if not loop.last %}, {% endif %}
+                {% endfor %}
+              </td>
               <td>{{ card.ontology_uris | length }}</td>
               <td>
                 {% if card.id in state.stale %}

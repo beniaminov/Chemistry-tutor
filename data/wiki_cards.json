@@ -77,9 +77,9 @@
       "ontology_uris": [
         "http://example.org/chemistry#Molecule"
       ],
-      "status": "draft",
-      "verified_by": "",
-      "verified_at": "",
+      "status": "verified",
+      "verified_by": "admin",
+      "verified_at": "2026-12-27",
       "notes": "Определение из положений атомно-молекулярного учения, стр. 33.",
       "ontology_links": [
         {
@@ -89,14 +89,14 @@
           "ontology_file": "учебники\\химия2.ttl",
           "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
           "linked_by": "admin",
-          "linked_at": "2026-12-27T05:58:33+00:00",
+          "linked_at": "2026-12-27",
           "provenance": {
             "relation": "wiki_concept_link",
             "ontology_uri": "http://example.org/chemistry#Molecule",
             "ontology_file": "учебники\\химия2.ttl",
             "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
             "linked_by": "admin",
-            "linked_at": "2026-12-27T05:58:33+00:00"
+            "linked_at": "2026-12-27"
           }
         }
       ],
@@ -106,7 +106,16 @@
           "target": "atom",
           "target_type": "wiki"
         }
-      ]
+      ],
+      "provenance": {
+        "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
+        "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
+        "collection": "chemistry_grade8_8d2af059dcc1",
+        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "quote_sha256": "8f60721091c7bb35db8d31593fd24df197c30634a094606337f745e5670c5c4c",
+        "captured_by": "admin",
+        "captured_at": "2026-12-27"
+      }
     },
     {
       "id": "valence",

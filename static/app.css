@@ -259,6 +259,14 @@ textarea {
   grid-column: 2;
 }
 
+.page-links {
+  margin: -0.2rem 0 0.35rem;
+}
+
+.page-links a {
+  font-weight: 600;
+}
+
 .checkbox-row {
   grid-column: 1 / -1;
   display: flex;

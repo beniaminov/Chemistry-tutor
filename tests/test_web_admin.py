@@ -948,6 +948,103 @@ class WebStage5Tests(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
             self.assertIn("карточек не найдено", response.text)
 
+    def test_existing_wiki_cards_have_working_page_links(self):
+        import pymupdf
+
+        shutil.copyfile(ROOT / "data" / "wiki_cards.json", self.cards_path)
+        cards = json.loads(self.cards_path.read_text(encoding="utf-8"))["cards"]
+        max_page = max(
+            page for card in cards for page in card.get("source_pages", [])
+        )
+        viewer_pdf = self.dir / "wiki-pages.pdf"
+        doc = pymupdf.open()
+        for _ in range(max_page):
+            doc.new_page()
+        doc.save(str(viewer_pdf))
+        doc.close()
+        original_pdf = self.config.source_pdf
+        self.config.source_pdf = viewer_pdf
+        try:
+            with self.client() as client:
+                self.login(client, "editor1", "editorpass123")
+                response = client.get("/admin/wiki")
+                self.assertEqual(response.status_code, 200)
+                for card in cards:
+                    for page in card["source_pages"]:
+                        self.assertIn(f'href="/textbook/page/{page}"', response.text)
+                        self.assertIn(f">{page}</a>", response.text)
+                for card in cards:
+                    response = client.get(f"/admin/wiki/{card['id']}")
+                    self.assertEqual(response.status_code, 200)
+                    for page in card["source_pages"]:
+                        self.assertIn(f'href="/textbook/page/{page}"', response.text)
+                        self.assertIn(f">{page}</a>", response.text)
+                for page in sorted(
+                    {
+                        page
+                        for card in cards
+                        for page in card.get("source_pages", [])
+                    }
+                ):
+                    response = client.get(f"/textbook/page/{page}")
+                    self.assertEqual(response.status_code, 200)
+                    self.assertIn(f"Страница {page}", response.text)
+        finally:
+            self.config.source_pdf = original_pdf
+
+    def test_new_wiki_card_has_working_page_links(self):
+        import pymupdf
+
+        viewer_pdf = self.dir / "new-card-pages.pdf"
+        doc = pymupdf.open()
+        for _ in range(35):
+            doc.new_page()
+        doc.save(str(viewer_pdf))
+        doc.close()
+        original_pdf = self.config.source_pdf
+        self.config.source_pdf = viewer_pdf
+        try:
+            with self.client() as client:
+                csrf = self.login(client, "editor1", "editorpass123")
+                response = client.post(
+                    "/admin/wiki/draft",
+                    data={
+                        "csrf_token": csrf,
+                        "term": "Молекула",
+                        "card_id": "molecule",
+                    },
+                )
+                self.assertEqual(response.status_code, 303)
+                response = client.get("/admin/wiki/molecule")
+                self.assertEqual(response.status_code, 200)
+                self.assertIn('href="/textbook/page/33"', response.text)
+                self.assertIn(">33</a>", response.text)
+                response = client.get("/admin/wiki")
+                self.assertEqual(response.status_code, 200)
+                self.assertIn('href="/textbook/page/33"', response.text)
+                self.assertIn(">33</a>", response.text)
+                response = client.get("/textbook/page/33")
+                self.assertEqual(response.status_code, 200)
+                self.assertIn("Страница 33", response.text)
+        finally:
+            self.config.source_pdf = original_pdf
+
+    def test_ontology_linked_wiki_card_has_working_page_links(self):
+        with self.client() as client:
+            csrf = self.login(client, "admin1", "adminpass123")
+            response = client.post(
+                "/admin/wiki/draft",
+                data={"csrf_token": csrf, "term": "Атом", "card_id": "atom"},
+            )
+            self.assertEqual(response.status_code, 303)
+            response = client.get(
+                "/admin/ontology", params={"uri": ATOM_URI}
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("/admin/wiki/atom", response.text)
+            self.assertIn('href="/textbook/page/133"', response.text)
+            self.assertIn(">133</a>", response.text)
+
     def test_wiki_edit_relation_rows_by_title_and_replenish_names(self):
         with self.client() as client:
             csrf = self.login(client, "editor1", "editorpass123")
