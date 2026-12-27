@@ -2,7 +2,7 @@
 {% block title %}Wiki: {{ card.id }}{% endblock %}
 {% block content %}
 <p><a href="/admin/wiki">← К списку карточек</a></p>
-<h1>Wiki-карточка: {{ card.title }} <span class="badge status-{{ card.status }}">{{ card.status }}</span></h1>
+<h1>Wiki-карточка: {{ card.title }} <span class="badge">{{ card.type or "понятие" }}</span> <span class="badge status-{{ card.status }}">{{ card.status }}</span></h1>
 
 {% if stale %}
   <div class="alert error">
@@ -24,6 +24,12 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <label for="title">Название *</label>
     <input id="title" name="title" type="text" value="{{ card.title }}" required>
+    <label for="type">Тип карточки</label>
+    <select id="type" name="type">
+      {% for card_type in card_types or ["понятие", "вопрос", "ответ"] %}
+        <option value="{{ card_type }}" {% if (card.type or "понятие") == card_type %}selected{% endif %}>{{ card_type }}</option>
+      {% endfor %}
+    </select>
     <label for="topic">Тема</label>
     <input id="topic" name="topic" type="text" value="{{ card.topic or '' }}">
     <label for="aliases">Синонимы (через запятую или с новой строки)</label>

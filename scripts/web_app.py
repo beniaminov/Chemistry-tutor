@@ -1311,6 +1311,7 @@ class WebRequestHandler(BaseHTTPRequestHandler):
                 relation_rows=relation_rows,
                 relation_targets=relation_targets,
                 relation_names=relation_names,
+                card_types=wiki.ALLOWED_CARD_TYPES,
                 relations_json=json.dumps(
                     card.get("relations", []), ensure_ascii=False, indent=2
                 ),
@@ -1857,6 +1858,7 @@ class WebRequestHandler(BaseHTTPRequestHandler):
             submitted_relation_rows: list[dict] | None = None
             updates = {
                 "title": str(fields.get("title", "")).strip(),
+                "type": str(fields.get("type", "")).strip() or wiki.DEFAULT_CARD_TYPE,
                 "aliases": aliases,
                 "definition": str(fields.get("definition", "")).strip(),
                 "source_pages": pages,

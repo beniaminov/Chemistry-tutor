@@ -360,6 +360,60 @@ class WikiStage4Tests(unittest.TestCase):
         )
         self.assertEqual(replaced["status"], "draft")
 
+    def test_card_types_validation_legacy_and_rag_filtering(self):
+        legacy = {
+            "id": "legacy-atom",
+            "title": "Атом",
+            "aliases": ["атом"],
+            "definition": ATOM_QUOTE,
+            "source_pages": [133],
+            "quote": ATOM_QUOTE,
+            "ontology_uris": [ATOM_URI],
+            "status": "verified",
+            "verified_by": "old",
+            "verified_at": "2026-01-01",
+        }
+        question = {**legacy, "id": "question-atom", "type": "вопрос"}
+        answer = {**legacy, "id": "answer-atom", "type": "ответ"}
+        invalid = {**legacy, "id": "bad-type", "type": "реферат"}
+
+        self.assertEqual(wiki.card_type(legacy), "понятие")
+        self.assertEqual(wiki.card_type(question), "вопрос")
+        self.assertEqual(wiki.card_type(answer), "ответ")
+        self.assertEqual(
+            wiki.validate_card(invalid, self.ontology),
+            ["bad-type: unsupported type 'реферат'"],
+        )
+        for card in (legacy, question, answer):
+            self.assertEqual(wiki.validate_card(card, self.ontology), [])
+
+        wiki.save_wiki_cards([legacy, question, answer], self.cards_path)
+        with patch.object(wiki, "WIKI_PATH", self.cards_path):
+            matches = wiki.match_verified_cards("Что такое атом?", self.ontology)
+            self.assertEqual([card["id"] for card in matches], ["legacy-atom"])
+
+        edited = wiki.update_card(
+            "legacy-atom",
+            {"type": "понятие"},
+            "tester",
+            ontology=self.ontology,
+            path=self.cards_path,
+            audit_path=self.audit_path,
+        )
+        self.assertNotIn("type", edited)
+        self.assertEqual(edited["status"], "verified")
+
+        changed = wiki.update_card(
+            "legacy-atom",
+            {"type": "вопрос"},
+            "tester",
+            ontology=self.ontology,
+            path=self.cards_path,
+            audit_path=self.audit_path,
+        )
+        self.assertEqual(changed["type"], "вопрос")
+        self.assertEqual(changed["status"], "draft")
+
 
 class OntologyAdminTests(unittest.TestCase):
     def setUp(self):
@@ -1145,6 +1199,119 @@ class WebStage5Tests(unittest.TestCase):
             self.assertEqual(response.status_code, 400)
             self.assertIn("укажите имя связи", response.text)
             self.assertIn('value="Новая связь"', response.text)
+
+    def test_wiki_card_type_form_list_and_question_answer_links(self):
+        with self.client() as client:
+            csrf = self.login(client, "editor1", "editorpass123")
+            for term, card_id in (("Атом", "atom"), ("Молекула", "molecule")):
+                response = client.post(
+                    "/admin/wiki/draft",
+                    data={"csrf_token": csrf, "term": term, "card_id": card_id},
+                )
+                self.assertEqual(response.status_code, 303)
+
+            response = client.get("/admin/wiki/atom")
+            self.assertEqual(response.status_code, 200)
+            self.assertIn('name="type"', response.text)
+            for option in ("понятие", "вопрос", "ответ"):
+                self.assertIn(f'<option value="{option}"', response.text)
+            response = client.get("/admin/wiki")
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("<th>Тип</th>", response.text)
+            self.assertIn(">понятие</span>", response.text)
+
+            def form_for(card_id: str, **overrides: str) -> dict:
+                card = next(
+                    item
+                    for item in wiki.load_wiki_cards(self.cards_path)
+                    if item["id"] == card_id
+                )
+                form = {
+                    "csrf_token": csrf,
+                    "title": card["title"],
+                    "type": card.get("type", "понятие"),
+                    "topic": card.get("topic", ""),
+                    "aliases": "\n".join(card.get("aliases", [])),
+                    "definition": card["definition"],
+                    "quote": card["quote"],
+                    "source_pages": ", ".join(
+                        str(page) for page in card["source_pages"]
+                    ),
+                    "ontology_uris": "\n".join(card.get("ontology_uris", [])),
+                    "examples": "",
+                    "notes": card.get("notes", ""),
+                    "relation_rows_present": "1",
+                    "relation_predicate_0": "",
+                    "relation_target_0": "",
+                }
+                form.update(overrides)
+                return form
+
+            response = client.post(
+                "/admin/wiki/atom",
+                data=form_for(
+                    "atom",
+                    type="вопрос",
+                    relation_predicate_0="ответ",
+                    relation_target_0="molecule",
+                ),
+            )
+            self.assertEqual(response.status_code, 303)
+            response = client.post(
+                "/admin/wiki/molecule",
+                data=form_for(
+                    "molecule",
+                    type="ответ",
+                    relation_predicate_0="вопрос",
+                    relation_target_0="atom",
+                ),
+            )
+            self.assertEqual(response.status_code, 303)
+            for card_id in ("atom", "molecule"):
+                response = client.post(
+                    f"/admin/wiki/{card_id}/verify", data={"csrf_token": csrf}
+                )
+                self.assertEqual(response.status_code, 303)
+                self.assertIn("notice=", response.headers["location"])
+
+            cards = {
+                card["id"]: card for card in wiki.load_wiki_cards(self.cards_path)
+            }
+            self.assertEqual(cards["atom"]["type"], "вопрос")
+            self.assertEqual(cards["molecule"]["type"], "ответ")
+            self.assertEqual(
+                cards["atom"]["relations"],
+                [
+                    {
+                        "predicate": "ответ",
+                        "target": "molecule",
+                        "target_type": "wiki",
+                    }
+                ],
+            )
+            self.assertEqual(
+                cards["molecule"]["relations"],
+                [
+                    {
+                        "predicate": "вопрос",
+                        "target": "atom",
+                        "target_type": "wiki",
+                    }
+                ],
+            )
+            self.assertEqual(cards["atom"]["status"], "verified")
+            self.assertEqual(cards["molecule"]["status"], "verified")
+            relation_names = wiki.load_relation_names(self.cards_path)
+            self.assertIn("ответ", relation_names)
+            self.assertIn("вопрос", relation_names)
+
+            response = client.get("/admin/wiki")
+            self.assertEqual(response.status_code, 200)
+            self.assertIn(">вопрос</span>", response.text)
+            self.assertIn(">ответ</span>", response.text)
+            response = client.get("/admin/wiki/atom")
+            self.assertEqual(response.status_code, 200)
+            self.assertIn('<option value="вопрос" selected>', response.text)
 
     def test_ontology_page_save_and_restore(self):
         with self.client() as client:

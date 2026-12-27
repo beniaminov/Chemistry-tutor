@@ -30,6 +30,7 @@ REQUIRED_CARD_FIELDS = (
     "verified_at",
 )
 OPTIONAL_CARD_FIELDS = (
+    "type",
     "topic",
     "examples",
     "relations",
@@ -39,6 +40,7 @@ OPTIONAL_CARD_FIELDS = (
 )
 CONTENT_FIELDS = (
     "title",
+    "type",
     "aliases",
     "definition",
     "source_pages",
@@ -49,6 +51,8 @@ CONTENT_FIELDS = (
     "relations",
 )
 ALLOWED_STATUSES = {"draft", "verified"}
+ALLOWED_CARD_TYPES = ("понятие", "вопрос", "ответ")
+DEFAULT_CARD_TYPE = "понятие"
 ALLOWED_TARGET_TYPES = {"ontology", "wiki"}
 EXERCISE_VERB_RE = re.compile(
     r"\b(?:запишите|напишите|рассчитайте|определите|укажите|вычислите|"
@@ -178,6 +182,14 @@ def load_relation_names(path: str | Path | None = None) -> list[str]:
     return collect_relation_names(cards, names)
 
 
+def card_type(card: dict) -> str:
+    """Return the card type; legacy cards without a type are concepts."""
+    value = card.get("type")
+    if isinstance(value, str) and value.strip():
+        return value.strip()
+    return DEFAULT_CARD_TYPE
+
+
 def filter_cards(cards: list[dict], query: str) -> list[dict]:
     """Filter wiki cards by a case-insensitive multi-word search query."""
     terms = normalize_yo(query or "").strip().lower().split()
@@ -195,6 +207,7 @@ def filter_cards(cards: list[dict], query: str) -> list[dict]:
         ] if isinstance(relations, list) else []
         parts = [
             str(card.get("id", "")),
+            card_type(card),
             str(card.get("title", "")),
             str(card.get("topic", "")),
             str(card.get("definition", "")),
@@ -321,6 +334,8 @@ def validate_card(
             problems.append(f"{card_id}: missing field {field}")
     if card.get("status") not in ALLOWED_STATUSES:
         problems.append(f"{card_id}: unsupported status {card.get('status')!r}")
+    if "type" in card and card.get("type") not in ALLOWED_CARD_TYPES:
+        problems.append(f"{card_id}: unsupported type {card.get('type')!r}")
     if not isinstance(card.get("title"), str) or not card.get("title", "").strip():
         problems.append(f"{card_id}: title must be a non-empty string")
     if not isinstance(card.get("definition"), str) or not card.get("definition", "").strip():
@@ -528,6 +543,8 @@ def match_verified_cards(question: str, ontology=None, limit: int = 1) -> list[d
     scored: list[tuple[int, str, dict]] = []
     for card in cards:
         if card.get("status") != "verified":
+            continue
+        if card_type(card) != DEFAULT_CARD_TYPE:
             continue
         if not _card_is_current(card, current_ontology_sha):
             continue
@@ -825,6 +842,8 @@ def generate_draft_card(
 def _content_field_value(card: dict, field: str):
     """Treat absent optional fields as empty values from edit forms."""
     value = card.get(field)
+    if field == "type":
+        return card_type(card)
     if field == "topic":
         return value if isinstance(value, str) else ""
     if field in {"examples", "relations"}:
@@ -862,6 +881,11 @@ def update_card(
     uris = [uri for uri in candidate["ontology_uris"] if isinstance(uri, str)]
     if "topic" in candidate and candidate.get("topic") == "" and "topic" not in target:
         candidate.pop("topic", None)
+    if (
+        "type" not in target
+        and candidate.get("type") == DEFAULT_CARD_TYPE
+    ):
+        candidate.pop("type", None)
     for field in ("examples", "relations"):
         if field in candidate and candidate.get(field) == [] and field not in target:
             candidate.pop(field, None)

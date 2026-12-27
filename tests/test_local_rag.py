@@ -1267,6 +1267,48 @@ class WikiTests(unittest.TestCase):
                 )
                 self.assertEqual(matches[0]["id"], "atom")
 
+    def test_rubric_question_answer_cards_are_linked(self):
+        data = json.loads(
+            wiki.DEFAULT_WIKI_PATH.read_text(encoding="utf-8")
+        )
+        cards = data["cards"]
+        by_id = {card["id"]: card for card in cards}
+        questions = [card for card in cards if card.get("type") == "вопрос"]
+        answers = [card for card in cards if card.get("type") == "ответ"]
+        self.assertEqual(len(questions), 36)
+        self.assertEqual(len(answers), 36)
+        self.assertIn("ответ", data["relation_names"])
+        self.assertIn("вопрос", data["relation_names"])
+        for question in questions:
+            suffix = question["id"].split("-", 1)[1]
+            answer = by_id[f"answer-{suffix}"]
+            self.assertEqual(answer.get("type"), "ответ")
+            self.assertEqual(question["status"], "verified")
+            self.assertEqual(answer["status"], "verified")
+            self.assertEqual(
+                question["relations"],
+                [
+                    {
+                        "predicate": "ответ",
+                        "target": answer["id"],
+                        "target_type": "wiki",
+                    }
+                ],
+            )
+            self.assertEqual(
+                answer["relations"],
+                [
+                    {
+                        "predicate": "вопрос",
+                        "target": question["id"],
+                        "target_type": "wiki",
+                    }
+                ],
+            )
+            self.assertIn(f"«{question['title']}»", answer["definition"])
+            self.assertTrue(question["source_pages"])
+            self.assertTrue(answer["source_pages"])
+
 
 class AnswerEvalTests(unittest.TestCase):
     def test_score_result_for_answer_refuse_and_injection(self):

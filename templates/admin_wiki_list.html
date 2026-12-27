@@ -45,12 +45,13 @@
   {% if state.cards %}
     <div class="table-scroll">
       <table class="data-table">
-        <thead><tr><th>ID</th><th>Название</th><th>Статус</th><th>Страницы</th><th>URI</th><th>Проверка</th></tr></thead>
+        <thead><tr><th>ID</th><th>Название</th><th>Тип</th><th>Статус</th><th>Страницы</th><th>URI</th><th>Проверка</th></tr></thead>
         <tbody>
           {% for card in state.cards %}
             <tr>
               <td><a href="/admin/wiki/{{ card.id | urlencode }}">{{ card.id }}</a></td>
               <td>{{ card.title }}</td>
+              <td><span class="badge">{{ card.type or "понятие" }}</span></td>
               <td><span class="badge status-{{ card.status }}">{{ card.status }}</span></td>
               <td>
                 {% for page in card.source_pages %}
