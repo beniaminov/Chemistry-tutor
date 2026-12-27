@@ -436,14 +436,19 @@ def validate_cards_against_payloads(
     cards: list[dict],
     payloads: list[dict],
     ontology=None,
+    *,
+    known_card_ids: set[str] | None = None,
 ) -> list[str]:
     """Check every verified card quote against indexed chunks on its pages."""
     if ontology is None:
         ontology = load_ontology()
     problems: list[str] = []
-    known_ids = {
-        card.get("id") for card in cards if isinstance(card.get("id"), str)
-    }
+    if known_card_ids is None:
+        known_ids = {
+            card.get("id") for card in cards if isinstance(card.get("id"), str)
+        }
+    else:
+        known_ids = set(known_card_ids)
     for card in cards:
         problems.extend(validate_card(card, ontology, known_card_ids=known_ids))
         if card.get("status") != "verified":
@@ -975,7 +980,10 @@ def verify_card(
         raise WikiValidationError("; ".join(problems))
     if payloads is not None:
         payload_problems = validate_cards_against_payloads(
-            [candidate], payloads, ontology
+            [candidate],
+            payloads,
+            ontology,
+            known_card_ids=known_ids,
         )
         if payload_problems:
             raise WikiValidationError("; ".join(payload_problems))
@@ -1128,7 +1136,12 @@ def recheck_card(
     problems = validate_card(target, ontology, known_card_ids=known_ids)
     if problems:
         raise WikiValidationError("; ".join(problems))
-    payload_problems = validate_cards_against_payloads([target], payloads, ontology)
+    payload_problems = validate_cards_against_payloads(
+        [target],
+        payloads,
+        ontology,
+        known_card_ids=known_ids,
+    )
     if payload_problems:
         raise WikiValidationError("; ".join(payload_problems))
     # Ensure every ontology URI exists (validate_cards already checks URIs).

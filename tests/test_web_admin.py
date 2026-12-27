@@ -1010,6 +1010,34 @@ class WebStage5Tests(unittest.TestCase):
             self.assertIn('value="molecule" selected', response.text)
 
             response = client.post(
+                "/admin/wiki/atom/verify", data={"csrf_token": csrf}
+            )
+            self.assertEqual(response.status_code, 303)
+            self.assertIn("notice=", response.headers["location"])
+            atom = next(
+                card
+                for card in wiki.load_wiki_cards(self.cards_path)
+                if card["id"] == "atom"
+            )
+            self.assertEqual(atom["status"], "verified")
+            self.assertEqual(
+                atom["relations"],
+                [
+                    {
+                        "predicate": "Связано с",
+                        "target": "molecule",
+                        "target_type": "wiki",
+                    }
+                ],
+            )
+
+            response = client.post(
+                "/admin/wiki/atom/recheck", data={"csrf_token": csrf}
+            )
+            self.assertEqual(response.status_code, 303)
+            self.assertIn("notice=", response.headers["location"])
+
+            response = client.post(
                 "/admin/wiki/atom",
                 data={
                     **form,

@@ -2,7 +2,10 @@
   "schema_version": 1,
   "source_pdf": "учебники/5eb6e10c5b_himija_8_klass_o_s_gabrieljan_2025_g.pdf",
   "description": "Проверенные администратором карточки wiki с происхождением и цитатами из учебника.",
-  "relation_names": [],
+  "relation_names": [
+    "Суперкласс",
+    "Состоит из"
+  ],
   "cards": [
     {
       "id": "atom",
@@ -74,40 +77,34 @@
       "ontology_uris": [
         "http://example.org/chemistry#Molecule"
       ],
-      "status": "verified",
-      "verified_by": "project-editor",
-      "verified_at": "2026-12-21",
+      "status": "draft",
+      "verified_by": "",
+      "verified_at": "",
       "notes": "Определение из положений атомно-молекулярного учения, стр. 33.",
-      "provenance": {
-        "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
-        "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
-        "quote_sha256": "8f60721091c7bb35db8d31593fd24df197c30634a094606337f745e5670c5c4c",
-        "captured_by": "admin",
-        "captured_at": "2026-12-23T14:17:38+00:00",
-        "verified_by": "project-editor",
-        "verified_at": "2026-12-21"
-      },
       "ontology_links": [
         {
           "uri": "http://example.org/chemistry#Molecule",
           "label": "Молекула",
           "source": "ontology",
-          "ontology_file": "учебники/химия2.ttl",
+          "ontology_file": "учебники\\химия2.ttl",
           "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-          "linked_by": "project-editor",
-          "linked_at": "2026-12-21",
+          "linked_by": "admin",
+          "linked_at": "2026-12-27T05:58:33+00:00",
           "provenance": {
             "relation": "wiki_concept_link",
             "ontology_uri": "http://example.org/chemistry#Molecule",
-            "ontology_file": "учебники/химия2.ttl",
+            "ontology_file": "учебники\\химия2.ttl",
             "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-            "linked_by": "project-editor",
-            "linked_at": "2026-12-21"
-          },
-          "rechecked_by": "admin",
-          "rechecked_at": "2026-12-23T14:17:38+00:00"
+            "linked_by": "admin",
+            "linked_at": "2026-12-27T05:58:33+00:00"
+          }
+        }
+      ],
+      "relations": [
+        {
+          "predicate": "Состоит из",
+          "target": "atom",
+          "target_type": "wiki"
         }
       ]
     },
@@ -224,11 +221,11 @@
       "aliases": [
         "Азотная кислота"
       ],
-      "definition": "P обычных условиях жидкостями являются вода, ртуть, этиловый спирт, азотная кислота, ацетон.",
+      "definition": "В обычных условиях жидкостями являются вода, ртуть, этиловый спирт, азотная кислота, ацетон.",
       "source_pages": [
         17
       ],
-      "quote": "P обычных условиях жидкостями являются вода, ртуть, этиловый спирт, азотная кислота, ацетон.",
+      "quote": "В обычных условиях жидкостями являются вода, ртуть, этиловый спирт, азотная кислота, ацетон.",
       "ontology_uris": [
         "http://example.org/chemistry#Acid",
         "http://example.org/chemistry#CH3COCH3",
@@ -301,7 +298,14 @@
         "captured_by": "admin",
         "captured_at": "2026-12-22T18:58:30+00:00",
         "source_page": 17
-      }
+      },
+      "relations": [
+        {
+          "predicate": "Суперкласс",
+          "target": "acid",
+          "target_type": "wiki"
+        }
+      ]
     },
     {
       "id": "soda",
