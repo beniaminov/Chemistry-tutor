@@ -33,6 +33,15 @@
 
 <section class="card">
   <h2>Список карточек</h2>
+  <form method="get" action="/admin/wiki" class="search-form" role="search">
+    <label for="wiki-search">Поиск карточек</label>
+    <input id="wiki-search" name="q" type="search" value="{{ state.search_query }}" placeholder="Название, синоним, тема, определение…">
+    <button type="submit">Найти</button>
+    {% if state.search_query %}<a href="/admin/wiki">Сбросить</a>{% endif %}
+  </form>
+  {% if state.search_query %}
+    <p class="muted">Найдено: {{ state.cards | length }} из {{ state.total_cards }}.</p>
+  {% endif %}
   {% if state.cards %}
     <div class="table-scroll">
       <table class="data-table">
@@ -60,6 +69,8 @@
         </tbody>
       </table>
     </div>
+  {% elif state.search_query %}
+    <p class="muted">По запросу «{{ state.search_query }}» карточек не найдено.</p>
   {% else %}
     <p class="muted">Карточек пока нет.</p>
   {% endif %}

@@ -2,6 +2,7 @@
   "schema_version": 1,
   "source_pdf": "учебники/5eb6e10c5b_himija_8_klass_o_s_gabrieljan_2025_g.pdf",
   "description": "Проверенные администратором карточки wiki с происхождением и цитатами из учебника.",
+  "relation_names": [],
   "cards": [
     {
       "id": "atom",

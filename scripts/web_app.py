@@ -93,6 +93,70 @@ def parse_multipart(content_type: str, body: bytes) -> tuple[dict, dict]:
     return fields, files
 
 
+def raw_wiki_relation_rows(fields: dict) -> list[dict]:
+    """Extract indexed relation rows from form fields without validation."""
+    rows: list[tuple[int, str, str]] = []
+    for key in fields:
+        match = re.fullmatch(r"relation_predicate_(\d+)", str(key))
+        if not match:
+            continue
+        index = int(match.group(1))
+        predicate = str(fields.get(key, "")).strip()
+        target = str(fields.get(f"relation_target_{index}", "")).strip()
+        rows.append((index, predicate, target))
+    rows.sort(key=lambda item: item[0])
+    return [
+        {"predicate": predicate, "target": target}
+        for _index, predicate, target in rows
+    ]
+
+
+def parse_wiki_relation_rows(fields: dict) -> list[dict]:
+    """Build wiki relation objects from indexed edit-form row fields."""
+    relations: list[dict] = []
+    seen: set[tuple[str, str]] = set()
+    for row in raw_wiki_relation_rows(fields):
+        predicate = row["predicate"]
+        target = row["target"]
+        if not predicate and not target:
+            continue
+        if not predicate or not target:
+            raise wiki.WikiValidationError(
+                "Для связи укажите имя связи и выберите Wiki-карточку."
+            )
+        key = (predicate, target)
+        if key in seen:
+            continue
+        seen.add(key)
+        relations.append(
+            {
+                "predicate": predicate,
+                "target": target,
+                "target_type": "wiki",
+            }
+        )
+    return relations
+
+
+def wiki_relation_rows(relations: object) -> list[dict]:
+    """Convert stored wiki relations to rows for the edit form."""
+    if not isinstance(relations, list):
+        return []
+    rows: list[dict] = []
+    for relation in relations:
+        if not isinstance(relation, dict):
+            continue
+        if relation.get("target_type") != "wiki":
+            continue
+        rows.append(
+            {
+                "predicate": str(relation.get("predicate", "")),
+                "target": str(relation.get("target", "")),
+            }
+        )
+    return rows
+
+
 def build_web_sources(result: dict, chunks: list[dict]) -> list[dict]:
     sources: list[dict] = []
     seen: set[tuple] = set()
@@ -1066,6 +1130,18 @@ class WebRequestHandler(BaseHTTPRequestHandler):
             if not self._require_role(session, "editor"):
                 return
             state = self.app.wiki_state()
+            search_query = (query.get("q") or [""])[0].strip()
+            total_cards = len(state["cards"])
+            if search_query:
+                state = {
+                    **state,
+                    "cards": wiki.filter_cards(state["cards"], search_query),
+                }
+            state = {
+                **state,
+                "search_query": search_query,
+                "total_cards": total_cards,
+            }
             self._send_html(
                 "admin_wiki_list.html",
                 self._base_context(
@@ -1173,6 +1249,7 @@ class WebRequestHandler(BaseHTTPRequestHandler):
     def _wiki_edit_page(
         self, session: dict | None, card_id: str, notice: str, error: str,
         *, form_values: dict | None = None, status: int = 200,
+        relation_rows: list[dict] | None = None,
     ) -> None:
         state = self.app.wiki_state()
         card = next(
@@ -1189,6 +1266,26 @@ class WebRequestHandler(BaseHTTPRequestHandler):
             return
         if form_values is not None:
             card = {**card, **form_values}
+        if relation_rows is None:
+            relation_rows = wiki_relation_rows(card.get("relations", []))
+        if not relation_rows:
+            relation_rows = [{"predicate": "", "target": ""}]
+        relation_targets = sorted(
+            (
+                item
+                for item in state["cards"]
+                if item.get("id") and item.get("id") != card_id
+            ),
+            key=lambda item: (
+                str(item.get("title", "")).lower(),
+                str(item.get("id", "")),
+            ),
+        )
+        relation_names = wiki.load_relation_names(self.app.config.wiki_path)
+        for row in relation_rows:
+            predicate = str(row.get("predicate", "")).strip()
+            if predicate and predicate not in relation_names:
+                relation_names.append(predicate)
         audit_entries = [
             entry
             for entry in wiki.read_audit(
@@ -1211,6 +1308,9 @@ class WebRequestHandler(BaseHTTPRequestHandler):
                 stale=state["stale"].get(card_id, []),
                 audit_entries=audit_entries,
                 ontology_entries=ontology_entries,
+                relation_rows=relation_rows,
+                relation_targets=relation_targets,
+                relation_names=relation_names,
                 relations_json=json.dumps(
                     card.get("relations", []), ensure_ascii=False, indent=2
                 ),
@@ -1747,15 +1847,14 @@ class WebRequestHandler(BaseHTTPRequestHandler):
                 for line in str(fields.get("examples", "")).splitlines()
                 if line.strip()
             ]
-            relations_text = str(fields.get("relations_json", "")).strip()
-            try:
-                relations = json.loads(relations_text) if relations_text else []
-            except json.JSONDecodeError as exc:
-                self._redirect(
-                    f"/admin/wiki/{quote(card_id)}?error="
-                    + quote(f"relations JSON содержит ошибку: {exc}")
+            uses_relation_rows = (
+                str(fields.get("relation_rows_present", "")).strip() == "1"
+                or any(
+                    re.fullmatch(r"relation_predicate_\d+", str(key))
+                    for key in fields
                 )
-                return
+            )
+            submitted_relation_rows: list[dict] | None = None
             updates = {
                 "title": str(fields.get("title", "")).strip(),
                 "aliases": aliases,
@@ -1766,8 +1865,54 @@ class WebRequestHandler(BaseHTTPRequestHandler):
                 "notes": str(fields.get("notes", "")).strip(),
                 "topic": str(fields.get("topic", "")).strip(),
                 "examples": examples,
-                "relations": relations,
             }
+            try:
+                if uses_relation_rows:
+                    submitted_relation_rows = raw_wiki_relation_rows(fields)
+                    parsed_rows = parse_wiki_relation_rows(fields)
+                    current = self._find_card(card_id)
+                    current_relations = current.get("relations", [])
+                    preserved_relations = (
+                        [
+                            relation
+                            for relation in current_relations
+                            if isinstance(relation, dict)
+                            and relation.get("target_type") != "wiki"
+                        ]
+                        if isinstance(current_relations, list)
+                        else []
+                    )
+                    relations = preserved_relations + parsed_rows
+                    submitted_relation_rows = parsed_rows or [
+                        {"predicate": "", "target": ""}
+                    ]
+                else:
+                    relations_text = str(fields.get("relations_json", "")).strip()
+                    try:
+                        relations = (
+                            json.loads(relations_text) if relations_text else []
+                        )
+                    except json.JSONDecodeError as exc:
+                        raise wiki.WikiValidationError(
+                            f"relations JSON содержит ошибку: {exc}"
+                        ) from exc
+                    if not isinstance(relations, list):
+                        raise wiki.WikiValidationError(
+                            "relations должен быть JSON-массивом."
+                        )
+                    submitted_relation_rows = wiki_relation_rows(relations)
+            except wiki.WikiValidationError as exc:
+                self._wiki_edit_page(
+                    session,
+                    card_id,
+                    "",
+                    str(exc),
+                    form_values=updates,
+                    relation_rows=submitted_relation_rows,
+                    status=400,
+                )
+                return
+            updates["relations"] = relations
             try:
                 card = wiki.update_card(
                     card_id,
@@ -1779,23 +1924,14 @@ class WebRequestHandler(BaseHTTPRequestHandler):
                     audit_path=self.app.config.wiki_audit_path,
                 )
             except wiki.WikiValidationError as exc:
-                self._send_html(
-                    "admin_wiki_edit.html",
-                    self._base_context(
-                        session,
-                        active="wiki",
-                        error=str(exc),
-                        card={**self._find_card(card_id), **updates},
-                        stale=[],
-                        audit_entries=[],
-                        ontology_entries=self.app.load_ontology().entries,
-                        relations_json=json.dumps(relations, ensure_ascii=False, indent=2),
-                        aliases_text="\n".join(aliases),
-                        pages_text=", ".join(str(page) for page in pages),
-                        uris_text="\n".join(uris),
-                        examples_text="\n".join(examples),
-                    ),
-                    400,
+                self._wiki_edit_page(
+                    session,
+                    card_id,
+                    "",
+                    str(exc),
+                    form_values=updates,
+                    relation_rows=submitted_relation_rows,
+                    status=400,
                 )
                 return
             notice = "Изменения сохранены."

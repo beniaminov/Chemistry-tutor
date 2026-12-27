@@ -379,8 +379,77 @@
     poll();
   }
 
+  function initWikiRelationRows() {
+    var containers = document.querySelectorAll("[data-relation-rows]");
+    Array.prototype.forEach.call(containers, function (container) {
+      var list = container.querySelector("[data-relation-list]");
+      var addButton = container.querySelector("[data-add-relation]");
+      var template = document.getElementById("relation-row-template");
+      if (!list || !addButton || !template) {
+        return;
+      }
+      var nextIndex = 0;
+      Array.prototype.forEach.call(
+        list.querySelectorAll("[name^='relation_predicate_']"),
+        function (input) {
+          var match = /_(\d+)$/.exec(input.getAttribute("name") || "");
+          if (match) {
+            nextIndex = Math.max(nextIndex, parseInt(match[1], 10) + 1);
+          }
+        }
+      );
+      addButton.addEventListener("click", function () {
+        var fragment = template.content.cloneNode(true);
+        var row = fragment.querySelector("[data-relation-row]");
+        if (!row) {
+          return;
+        }
+        var index = String(nextIndex);
+        nextIndex += 1;
+        var nodes = [row].concat(
+          Array.prototype.slice.call(row.querySelectorAll("*"))
+        );
+        nodes.forEach(function (node) {
+          ["id", "for", "name"].forEach(function (attr) {
+            var value = node.getAttribute(attr);
+            if (value && value.indexOf("__INDEX__") !== -1) {
+              node.setAttribute(attr, value.replace(/__INDEX__/g, index));
+            }
+          });
+        });
+        list.appendChild(fragment);
+        var input = row.querySelector("input");
+        if (input) {
+          input.focus();
+        }
+      });
+      list.addEventListener("click", function (event) {
+        var target = event.target;
+        if (
+          !target ||
+          !target.getAttribute ||
+          target.getAttribute("data-remove-relation") === null
+        ) {
+          return;
+        }
+        var row = target;
+        while (
+          row &&
+          row !== list &&
+          row.getAttribute("data-relation-row") === null
+        ) {
+          row = row.parentElement;
+        }
+        if (row && row !== list && row.parentElement === list) {
+          row.remove();
+        }
+      });
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     initChat();
     initJobs();
+    initWikiRelationRows();
   });
 })();

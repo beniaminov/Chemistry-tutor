@@ -131,6 +131,87 @@ def read_audit(
     return entries[-limit:]
 
 
+def collect_relation_names(
+    cards: list[dict], extra: list[str] | None = None
+) -> list[str]:
+    """Return ordered unique relation names from saved list and card relations."""
+    names: list[str] = []
+    seen: set[str] = set()
+    candidates: list[object] = list(extra or [])
+    for card in cards:
+        relations = card.get("relations", []) if isinstance(card, dict) else []
+        if isinstance(relations, list):
+            candidates.extend(
+                relation.get("predicate")
+                for relation in relations
+                if isinstance(relation, dict)
+            )
+    for candidate in candidates:
+        if not isinstance(candidate, str):
+            continue
+        name = candidate.strip()
+        if name and name not in seen:
+            seen.add(name)
+            names.append(name)
+    return names
+
+
+def load_relation_names(path: str | Path | None = None) -> list[str]:
+    """Load the user-extensible list of wiki relation names."""
+    cards_path = Path(path) if path else WIKI_PATH
+    if not cards_path.is_file():
+        return []
+    try:
+        data = json.loads(cards_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return []
+    if not isinstance(data, dict):
+        return []
+    raw_names = data.get("relation_names", [])
+    names = raw_names if isinstance(raw_names, list) else []
+    raw_cards = data.get("cards", [])
+    cards = (
+        [card for card in raw_cards if isinstance(card, dict)]
+        if isinstance(raw_cards, list)
+        else []
+    )
+    return collect_relation_names(cards, names)
+
+
+def filter_cards(cards: list[dict], query: str) -> list[dict]:
+    """Filter wiki cards by a case-insensitive multi-word search query."""
+    terms = normalize_yo(query or "").strip().lower().split()
+    if not terms:
+        return list(cards)
+    matches: list[dict] = []
+    for card in cards:
+        if not isinstance(card, dict):
+            continue
+        relations = card.get("relations", [])
+        relation_predicates = [
+            str(relation.get("predicate", ""))
+            for relation in relations
+            if isinstance(relation, dict)
+        ] if isinstance(relations, list) else []
+        parts = [
+            str(card.get("id", "")),
+            str(card.get("title", "")),
+            str(card.get("topic", "")),
+            str(card.get("definition", "")),
+            str(card.get("quote", "")),
+            str(card.get("notes", "")),
+            " ".join(str(page) for page in card.get("source_pages", []) or []),
+            " ".join(
+                str(alias) for alias in card.get("aliases", []) or []
+            ),
+            " ".join(relation_predicates),
+        ]
+        haystack = normalize_yo(" ".join(parts)).lower()
+        if all(term in haystack for term in terms):
+            matches.append(card)
+    return matches
+
+
 def slugify_card_id(term: str) -> str:
     value = normalize_yo(term).strip().lower()
     transliterated = "".join(_TRANSLIT.get(char, char) for char in value)
@@ -178,7 +259,12 @@ def load_wiki_cards(path: str | Path | None = None) -> list[dict]:
     return cards
 
 
-def save_wiki_cards(cards: list[dict], path: str | Path | None = None) -> Path:
+def save_wiki_cards(
+    cards: list[dict],
+    path: str | Path | None = None,
+    *,
+    relation_names: list[str] | None = None,
+) -> Path:
     cards_path = Path(path) if path else WIKI_PATH
     cards_path.parent.mkdir(parents=True, exist_ok=True)
     existing = {}
@@ -187,6 +273,12 @@ def save_wiki_cards(cards: list[dict], path: str | Path | None = None) -> Path:
             existing = json.loads(cards_path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             existing = {}
+    if not isinstance(existing, dict):
+        existing = {}
+    existing_names = relation_names
+    if existing_names is None:
+        raw_names = existing.get("relation_names", [])
+        existing_names = raw_names if isinstance(raw_names, list) else []
     payload = {
         "schema_version": 1,
         "source_pdf": existing.get(
@@ -197,6 +289,7 @@ def save_wiki_cards(cards: list[dict], path: str | Path | None = None) -> Path:
             "description",
             "Проверенные администратором карточки wiki с происхождением и цитатами из учебника.",
         ),
+        "relation_names": collect_relation_names(cards, existing_names),
         "cards": cards,
     }
     temporary = cards_path.with_name(cards_path.name + ".tmp")

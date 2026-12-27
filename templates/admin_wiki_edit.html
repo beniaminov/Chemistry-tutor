@@ -43,9 +43,57 @@
     </datalist>
     <label for="examples">Примеры (по одному на строку)</label>
     <textarea id="examples" name="examples" rows="3">{{ examples_text }}</textarea>
-    <label for="relations_json">Связи с онтологией/wiki (JSON-массив)</label>
-    <textarea id="relations_json" name="relations_json" rows="5" class="mono">{{ relations_json }}</textarea>
-    <p class="muted">Формат связи: <code>{"predicate": "…", "target": "URI или id", "target_type": "ontology" или "wiki"}</code>.</p>
+    <input type="hidden" name="relation_rows_present" value="1">
+    <fieldset class="relation-editor" data-relation-rows>
+      <legend>Связи с другими Wiki-карточками</legend>
+      <p class="muted">Для каждой строки выберите имя связи из списка или введите новое (после сохранения оно пополнит список) и укажите другую Wiki-карточку по её названию.</p>
+      <div class="relation-rows" data-relation-list>
+        {% for row in relation_rows %}
+          <div class="relation-row" data-relation-row>
+            <div class="relation-field">
+              <label for="relation_predicate_{{ loop.index0 }}">Имя связи</label>
+              <input id="relation_predicate_{{ loop.index0 }}" name="relation_predicate_{{ loop.index0 }}" type="text" list="relation-name-list" value="{{ row.predicate }}" placeholder="Например: связано с">
+            </div>
+            <div class="relation-field">
+              <label for="relation_target_{{ loop.index0 }}">Wiki-карточка (по названию)</label>
+              <select id="relation_target_{{ loop.index0 }}" name="relation_target_{{ loop.index0 }}">
+                <option value="">— выберите название —</option>
+                {% for target in relation_targets %}
+                  <option value="{{ target.id }}" {% if target.id == row.target %}selected{% endif %}>{{ target.title }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <button type="button" class="remove-relation-button" data-remove-relation>Удалить</button>
+          </div>
+        {% endfor %}
+      </div>
+      <div class="form-actions">
+        <button type="button" data-add-relation>Добавить строку связи</button>
+      </div>
+    </fieldset>
+    <datalist id="relation-name-list">
+      {% for name in relation_names %}
+        <option value="{{ name }}"></option>
+      {% endfor %}
+    </datalist>
+    <template id="relation-row-template">
+      <div class="relation-row" data-relation-row>
+        <div class="relation-field">
+          <label for="relation_predicate___INDEX__">Имя связи</label>
+          <input id="relation_predicate___INDEX__" name="relation_predicate___INDEX__" type="text" list="relation-name-list" placeholder="Например: связано с">
+        </div>
+        <div class="relation-field">
+          <label for="relation_target___INDEX__">Wiki-карточка (по названию)</label>
+          <select id="relation_target___INDEX__" name="relation_target___INDEX__">
+            <option value="">— выберите название —</option>
+            {% for target in relation_targets %}
+              <option value="{{ target.id }}">{{ target.title }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <button type="button" class="remove-relation-button" data-remove-relation>Удалить</button>
+      </div>
+    </template>
     <label for="notes">Заметки редактора</label>
     <textarea id="notes" name="notes" rows="3">{{ card.notes or '' }}</textarea>
     <div class="form-actions">

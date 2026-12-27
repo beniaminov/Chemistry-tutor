@@ -916,6 +916,111 @@ class WebStage5Tests(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
             self.assertIn("wiki", response.text)
 
+    def test_wiki_list_search_filters_cards(self):
+        with self.client() as client:
+            csrf = self.login(client, "editor1", "editorpass123")
+            for term, card_id in (("Атом", "atom"), ("Молекула", "molecule")):
+                response = client.post(
+                    "/admin/wiki/draft",
+                    data={"csrf_token": csrf, "term": term, "card_id": card_id},
+                )
+                self.assertEqual(response.status_code, 303)
+
+            response = client.get("/admin/wiki")
+            self.assertEqual(response.status_code, 200)
+            self.assertIn('name="q"', response.text)
+            self.assertIn("/admin/wiki/atom", response.text)
+            self.assertIn("/admin/wiki/molecule", response.text)
+
+            response = client.get("/admin/wiki", params={"q": "молекула"})
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("Найдено: 1 из 2.", response.text)
+            self.assertIn("/admin/wiki/molecule", response.text)
+            self.assertNotIn("/admin/wiki/atom", response.text)
+            self.assertIn('value="молекула"', response.text)
+
+            response = client.get("/admin/wiki", params={"q": "мельчайшие"})
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("/admin/wiki/molecule", response.text)
+            self.assertNotIn("/admin/wiki/atom", response.text)
+
+            response = client.get("/admin/wiki", params={"q": "квантовая"})
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("карточек не найдено", response.text)
+
+    def test_wiki_edit_relation_rows_by_title_and_replenish_names(self):
+        with self.client() as client:
+            csrf = self.login(client, "editor1", "editorpass123")
+            for term, card_id in (("Атом", "atom"), ("Молекула", "molecule")):
+                response = client.post(
+                    "/admin/wiki/draft",
+                    data={"csrf_token": csrf, "term": term, "card_id": card_id},
+                )
+                self.assertEqual(response.status_code, 303)
+
+            response = client.get("/admin/wiki/atom")
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("data-add-relation", response.text)
+            self.assertIn("relation-row-template", response.text)
+            self.assertIn('name="relation_target_0"', response.text)
+            self.assertIn('<option value="molecule"', response.text)
+            self.assertIn(">Молекула</option>", response.text)
+
+            form = {
+                "csrf_token": csrf,
+                "title": "Атом",
+                "topic": "",
+                "aliases": "атом",
+                "definition": (
+                    "Атом — это наименьшая электронейтральная частица "
+                    "вещества, состоящая из ядра и электронной оболочки."
+                ),
+                "quote": ATOM_QUOTE,
+                "source_pages": "133",
+                "ontology_uris": ATOM_URI,
+                "examples": "",
+                "notes": "",
+                "relation_rows_present": "1",
+                "relation_predicate_0": "Связано с",
+                "relation_target_0": "molecule",
+                "relation_predicate_1": "",
+                "relation_target_1": "",
+            }
+            response = client.post("/admin/wiki/atom", data=form)
+            self.assertEqual(response.status_code, 303)
+            atom = next(
+                card
+                for card in wiki.load_wiki_cards(self.cards_path)
+                if card["id"] == "atom"
+            )
+            self.assertEqual(
+                atom["relations"],
+                [
+                    {
+                        "predicate": "Связано с",
+                        "target": "molecule",
+                        "target_type": "wiki",
+                    }
+                ],
+            )
+            response = client.get("/admin/wiki/atom")
+            self.assertEqual(response.status_code, 200)
+            self.assertIn('<option value="Связано с"></option>', response.text)
+            self.assertIn('value="Связано с"', response.text)
+            self.assertIn('value="molecule" selected', response.text)
+
+            response = client.post(
+                "/admin/wiki/atom",
+                data={
+                    **form,
+                    "relation_predicate_0": "Новая связь",
+                    "relation_target_0": "",
+                },
+            )
+            self.assertEqual(response.status_code, 400)
+            self.assertIn("укажите имя связи", response.text)
+            self.assertIn('value="Новая связь"', response.text)
+
     def test_ontology_page_save_and_restore(self):
         with self.client() as client:
             csrf = self.login(client, "admin1", "adminpass123")
