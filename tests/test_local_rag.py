@@ -425,10 +425,23 @@ class TextProcessingTests(unittest.TestCase):
         self.assertIn("4P + 5O2 = 2P2O5", cleaned)
 
     def test_clean_ocr_fixes_page_73_hydrogen_combustion(self):
-        raw = "Водород горит в кислороде: 2H» + O2 = 2H,0 (рис. 56)."
+        raw = "Водород горит в кислороде: 2H» + Og = 2H,0 (рис. 56)."
         cleaned = text_processing.clean_ocr_text(raw)
         self.assertIn("2H2 + O2 = 2H2O", cleaned)
         self.assertNotIn("2H»", cleaned)
+
+    def test_clean_ocr_fixes_page_73_hydrogen_sulfur_and_copper_equations(self):
+        raw = (
+            "образуя ядовитый газ — сероводород:\n\n"
+            "Hy, +S= HST Puc. 56.\n\n"
+            "Водород способен восстанавливать металлы из их оксидов, например:\n\n"
+            "Применение водорода. Водород — важнейшее химическое вещество."
+        )
+        cleaned = text_processing.clean_ocr_text(raw)
+        self.assertIn("H2 + S = H2S↑", cleaned)
+        self.assertIn("H2 + CuO = Cu + H2O", cleaned)
+        self.assertNotIn("Hy,", cleaned)
+        self.assertNotIn("HST", cleaned)
 
     def test_tokenize_ru_lemmatizes_and_normalizes(self):
         tokens = text_processing.tokenize_ru("Что такое валентность? H2S04")
@@ -436,6 +449,93 @@ class TextProcessingTests(unittest.TestCase):
         self.assertIn("h2so4", tokens)
         atoms = text_processing.tokenize_ru("атомы атомов")
         self.assertEqual(atoms, ["атом", "атом"])
+
+    def test_formula_normalization_preserves_russian_prose_and_roman_numerals(self):
+        prose = "Он, она, они, оно, по, об, ВЫВОДЫ, ДОЛЕЙ"
+        self.assertEqual(text_processing.canonicalize_formulas(prose), prose)
+        numerals = "валентность II и IV, группа I"
+        self.assertEqual(
+            text_processing.canonicalize_formulas(numerals), numerals
+        )
+
+    def test_formula_normalization_keeps_prefixed_variables_and_ambiguous_tokens(self):
+        value = "M(NO), m(H2SO4), ClO3, 2H2SO4"
+        self.assertEqual(text_processing.canonicalize_formulas(value), value)
+
+    def test_prose_ocr_fixes_distinguish_list_markers_and_figure_references(self):
+        self.assertEqual(
+            text_processing.canonicalize_formulas("6) H2SO4; 6) NaOH"),
+            "б) H2SO4; б) NaOH",
+        )
+        self.assertEqual(
+            text_processing.canonicalize_formulas("(рис. 6) и (табл. 6)"),
+            "(рис. 6) и (табл. 6)",
+        )
+        self.assertEqual(
+            text_processing.canonicalize_formulas("(рис. 61, 6)"),
+            "(рис. 61, б)",
+        )
+        self.assertEqual(
+            text_processing.canonicalize_formulas("Реакции (а) и (6)"),
+            "Реакции (а) и (б)",
+        )
+
+    def test_formula_normalization_repairs_common_ocr_chemical_variants(self):
+        cases = {
+            "H2S04 и Н25О4 и H,S04 и H2SO,": "H2SO4 и H2SO4 и H2SO4 и H2SO4",
+            "Сион и Cu(OH)2": "CuOH и Cu(OH)2",
+            "AgsSO, и PbSO, и CaSO,": "Ag2SO4 и PbSO4 и CaSO4",
+            "Са(СЮ)>": "Ca(ClO)2",
+            "Sid и Het": "SiO2 и H2↑",
+            "Силикат Na ,SiO3": "Силикат Na2SiO3",
+            "P2O5 + Но > H3PO4": "P2O5 + 3H2O = 2H3PO4",
+            "H2SiO3 = 8102": "H2SiO3 = SiO2",
+            "H,Si03 и МпО2 и Ре2Оз": "H2SiO3 и MnO2 и Fe2O3",
+            "Ма25 и KeSO4 и HeSO4 и HoSO4": "Na2S и K2SO4 и H2SO4 и H2SO4",
+        }
+        for raw, expected in cases.items():
+            with self.subTest(raw=raw):
+                self.assertEqual(
+                    text_processing.canonicalize_formulas(raw), expected
+                )
+
+    def test_prose_ocr_fixes_restore_prepositions_and_roman_valences(self):
+        self.assertEqual(
+            text_processing.apply_prose_ocr_fixes("P этом Ba открыли"),
+            "При этом Вы открыли",
+        )
+        self.assertEqual(
+            text_processing.canonicalize_formulas(
+                "оксид меди(!) (минерал куприт)"
+            ),
+            "оксид меди(I) (минерал куприт)",
+        )
+        self.assertEqual(
+            text_processing.canonicalize_formulas(
+                "меди(!) и железа(!) Ее(ОН)з"
+            ),
+            "меди(II) и железа(III) Fe(OH)3",
+        )
+
+    def test_split_page_structured_joins_lines_without_newlines(self):
+        class WordTokenizer:
+            def encode(self, text):
+                return text.split()
+
+        text = (
+            "§ 6. ХИМИЧЕСКИЕ ФОРМУЛЫ\n\n"
+            "Первая строка\nвторая строка.\n\n"
+            "Вторая часть\nабзаца."
+        )
+        chunks = rag.split_page_structured(text, WordTokenizer())
+        self.assertEqual(len(chunks), 1)
+        chunk = chunks[0]
+        self.assertEqual(chunk["heading"], "§ 6. ХИМИЧЕСКИЕ ФОРМУЛЫ")
+        self.assertNotIn("\n", chunk["text"])
+        self.assertEqual(
+            chunk["text"],
+            "Первая строка вторая строка. Вторая часть абзаца.",
+        )
 
     def test_tokenize_ru_keeps_alkali_noun_in_oblique_forms(self):
         self.assertEqual(

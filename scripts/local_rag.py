@@ -64,8 +64,8 @@ LLM_MAX_CHUNKS = 5
 MAX_CHUNK_TOKENS = 420
 CHUNK_WORDS = 140
 CHUNK_OVERLAP_WORDS = 25
-CHUNKER_VERSION = 2
-NORMALIZATION_VERSION = 3
+CHUNKER_VERSION = 3
+NORMALIZATION_VERSION = 4
 OCR_DPI = 300
 OCR_PSM = "3"
 OCR_LANGUAGES = "rus+eng"
@@ -456,7 +456,11 @@ def _split_long_text(text: str, tokenizer, heading: str) -> list[str]:
 
 def split_page_structured(text: str, tokenizer) -> list[dict]:
     """Split one cleaned page into heading-aware paragraph chunks."""
-    paragraphs = [part.strip() for part in text.split("\n\n") if part.strip()]
+    paragraphs = [
+        " ".join(part.split())
+        for part in text.split("\n\n")
+        if part.strip()
+    ]
     units: list[dict] = []
     current_heading = ""
     for paragraph in paragraphs:
@@ -489,7 +493,7 @@ def split_page_structured(text: str, tokenizer) -> list[dict]:
         if current_texts:
             chunks.append(
                 {
-                    "text": "\n".join(current_texts),
+                    "text": " ".join(current_texts),
                     "heading": current_heading_group or "",
                     "chunk_type": current_type,
                 }
@@ -518,7 +522,7 @@ def split_page_structured(text: str, tokenizer) -> list[dict]:
             and _fits_chunk(
                 tokenizer,
                 heading,
-                "\n".join(current_texts + [unit_text]),
+                " ".join(current_texts + [unit_text]),
             )
         ):
             current_texts.append(unit_text)

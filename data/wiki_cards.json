@@ -33,11 +33,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "23f2ba62f7df904fa7802cf8c2846ca9a54ec253b9509a90f946f7e1a601c9eb",
         "captured_by": "admin",
-        "captured_at": "2026-12-23T14:17:27+00:00",
+        "captured_at": "2026-12-28T04:57:09+00:00",
         "verified_by": "project-editor",
         "verified_at": "2026-12-21"
       },
@@ -59,7 +59,7 @@
             "linked_at": "2026-12-21"
           },
           "rechecked_by": "admin",
-          "rechecked_at": "2026-12-23T14:17:27+00:00"
+          "rechecked_at": "2026-12-28T04:57:09+00:00"
         }
       ]
     },
@@ -88,18 +88,20 @@
           "uri": "http://example.org/chemistry#Molecule",
           "label": "Молекула",
           "source": "ontology",
-          "ontology_file": "учебники\\химия2.ttl",
+          "ontology_file": "учебники/химия2.ttl",
           "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
           "linked_by": "admin",
           "linked_at": "2026-12-27",
           "provenance": {
             "relation": "wiki_concept_link",
             "ontology_uri": "http://example.org/chemistry#Molecule",
-            "ontology_file": "учебники\\химия2.ttl",
+            "ontology_file": "учебники/химия2.ttl",
             "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
             "linked_by": "admin",
             "linked_at": "2026-12-27"
-          }
+          },
+          "rechecked_by": "admin",
+          "rechecked_at": "2026-12-28T04:57:09+00:00"
         }
       ],
       "relations": [
@@ -112,11 +114,13 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "8f60721091c7bb35db8d31593fd24df197c30634a094606337f745e5670c5c4c",
         "captured_by": "admin",
-        "captured_at": "2026-12-27"
+        "captured_at": "2026-12-28T04:57:09+00:00",
+        "verified_by": "admin",
+        "verified_at": "2026-12-27"
       }
     },
     {
@@ -142,11 +146,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "f9ba5494a626bc9c19501390592d8f0f8c9a55120aae2f6d24a3db7e2e36861a",
         "captured_by": "admin",
-        "captured_at": "2026-12-23T14:17:49+00:00",
+        "captured_at": "2026-12-28T04:57:09+00:00",
         "verified_by": "project-editor",
         "verified_at": "2026-12-21"
       },
@@ -168,7 +172,7 @@
             "linked_at": "2026-12-21"
           },
           "rechecked_by": "admin",
-          "rechecked_at": "2026-12-23T14:17:49+00:00"
+          "rechecked_at": "2026-12-28T04:57:09+00:00"
         }
       ]
     },
@@ -196,11 +200,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "7092ce6749f87956989663d7689791d411d7cd39267e95d163e9eb9e05947650",
         "captured_by": "admin",
-        "captured_at": "2026-12-23T14:18:00+00:00",
+        "captured_at": "2026-12-28T04:57:09+00:00",
         "verified_by": "project-editor",
         "verified_at": "2026-12-21"
       },
@@ -222,7 +226,7 @@
             "linked_at": "2026-12-21"
           },
           "rechecked_by": "admin",
-          "rechecked_at": "2026-12-23T14:18:00+00:00"
+          "rechecked_at": "2026-12-28T04:57:09+00:00"
         }
       ]
     },
@@ -343,11 +347,13 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "d6aad13b511fccf05c12983b35405d7072eb5f57c493a4e4113fbbef14b12e18",
         "captured_by": "admin",
-        "captured_at": "2026-12-25"
+        "captured_at": "2026-12-28T04:57:09+00:00",
+        "verified_by": "admin",
+        "verified_at": "2026-12-25"
       }
     },
     {
@@ -389,17 +395,21 @@
             "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
             "linked_by": "admin",
             "linked_at": "2026-12-26"
-          }
+          },
+          "rechecked_by": "admin",
+          "rechecked_at": "2026-12-28T04:57:09+00:00"
         }
       ],
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "328771706091c704193a7e899918e1aa25c1645ec32ee63e67b55b74b99aed41",
         "captured_by": "admin",
-        "captured_at": "2026-12-26"
+        "captured_at": "2026-12-28T04:57:09+00:00",
+        "verified_by": "admin",
+        "verified_at": "2026-12-26"
       }
     },
     {
@@ -426,11 +436,13 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "f76fa53012b533a63131874a8b848049e994be5911cb69791797a5db58ab91aa",
         "captured_by": "admin",
-        "captured_at": "2026-12-26"
+        "captured_at": "2026-12-28T04:57:09+00:00",
+        "verified_by": "admin",
+        "verified_at": "2026-12-26"
       }
     },
     {
@@ -458,11 +470,13 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "4e62e7c2d4b9c498760f9dac3c045f24737776da7d051f628f0c3ce8710b6cb1",
         "captured_by": "admin",
-        "captured_at": "2026-12-26"
+        "captured_at": "2026-12-28T04:57:09+00:00",
+        "verified_by": "admin",
+        "verified_at": "2026-12-26"
       }
     },
     {
@@ -489,11 +503,13 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "be0df577a6b525b4578d31e33a283abd9ab9a26bc4a06b132fecca9532f0441a",
         "captured_by": "admin",
-        "captured_at": "2026-12-26"
+        "captured_at": "2026-12-28T04:57:09+00:00",
+        "verified_by": "admin",
+        "verified_at": "2026-12-26"
       }
     },
     {
@@ -520,11 +536,13 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "5a85616da815e8ac3a6f11d6fde5d736ae66edec6074fbb3443043f1216d06ad",
         "captured_by": "admin",
-        "captured_at": "2026-12-26"
+        "captured_at": "2026-12-28T04:57:09+00:00",
+        "verified_by": "admin",
+        "verified_at": "2026-12-26"
       }
     },
     {
@@ -552,11 +570,13 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "bfe06accd83a7d797640f4b63f2ec125e24b8d6af951a836253689a91b8162bd",
         "captured_by": "admin",
-        "captured_at": "2026-12-26"
+        "captured_at": "2026-12-28T04:57:09+00:00",
+        "verified_by": "admin",
+        "verified_at": "2026-12-26"
       }
     },
     {
@@ -583,11 +603,13 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "25a8b754bbaf5b19206273de466968ebeb93dc19da26e90979f9829cec36c5a5",
         "captured_by": "admin",
-        "captured_at": "2026-12-26"
+        "captured_at": "2026-12-28T04:57:09+00:00",
+        "verified_by": "admin",
+        "verified_at": "2026-12-26"
       }
     },
     {
@@ -615,11 +637,13 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "a5ebc421f29ab5a3ada523d32a7c3766b0e229186b1596ea1a0a2bba65fb81c2",
         "captured_by": "admin",
-        "captured_at": "2026-12-26"
+        "captured_at": "2026-12-28T04:57:09+00:00",
+        "verified_by": "admin",
+        "verified_at": "2026-12-26"
       }
     },
     {
@@ -662,17 +686,21 @@
             "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
             "linked_by": "admin",
             "linked_at": "2026-12-26"
-          }
+          },
+          "rechecked_by": "admin",
+          "rechecked_at": "2026-12-28T04:57:09+00:00"
         }
       ],
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "62df08d28f63d7ed564fb01e2bc3527611be34f9f0af0b4cd5f17b0765a5f45f",
         "captured_by": "admin",
-        "captured_at": "2026-12-26"
+        "captured_at": "2026-12-28T04:57:09+00:00",
+        "verified_by": "admin",
+        "verified_at": "2026-12-26"
       }
     },
     {
@@ -701,11 +729,13 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "dd4848964c5b28b78fd740085576fbe08a3a2565116e7cb1ca8e01d2ca2fd0e4",
         "captured_by": "admin",
-        "captured_at": "2026-12-26"
+        "captured_at": "2026-12-28T04:57:09+00:00",
+        "verified_by": "admin",
+        "verified_at": "2026-12-26"
       }
     },
     {
@@ -734,11 +764,13 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "9eb161d237a65a37b1cee68ff8785c0a91625703f9644c2f3ab4f26a5e06775e",
         "captured_by": "admin",
-        "captured_at": "2026-12-26"
+        "captured_at": "2026-12-28T04:57:09+00:00",
+        "verified_by": "admin",
+        "verified_at": "2026-12-26"
       }
     },
     {
@@ -783,7 +815,9 @@
             "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
             "linked_by": "admin",
             "linked_at": "2026-12-26"
-          }
+          },
+          "rechecked_by": "admin",
+          "rechecked_at": "2026-12-28T04:57:09+00:00"
         },
         {
           "uri": "http://example.org/chemistry#Modification",
@@ -800,17 +834,21 @@
             "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
             "linked_by": "admin",
             "linked_at": "2026-12-26"
-          }
+          },
+          "rechecked_by": "admin",
+          "rechecked_at": "2026-12-28T04:57:09+00:00"
         }
       ],
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "735095fb17282e004652844691703dd22e39cf9a4c7e15e95fadb9a8927bdcd2",
         "captured_by": "admin",
-        "captured_at": "2026-12-26"
+        "captured_at": "2026-12-28T04:57:09+00:00",
+        "verified_by": "admin",
+        "verified_at": "2026-12-26"
       }
     },
     {
@@ -854,17 +892,21 @@
             "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
             "linked_by": "admin",
             "linked_at": "2026-12-26"
-          }
+          },
+          "rechecked_by": "admin",
+          "rechecked_at": "2026-12-28T04:57:09+00:00"
         }
       ],
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "10852d57c870949043ca7c95bba48af03e25bb89624c8b874c813df47a3dc94c",
         "captured_by": "admin",
-        "captured_at": "2026-12-26"
+        "captured_at": "2026-12-28T04:57:09+00:00",
+        "verified_by": "admin",
+        "verified_at": "2026-12-26"
       }
     },
     {
@@ -906,17 +948,21 @@
             "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
             "linked_by": "admin",
             "linked_at": "2026-12-26"
-          }
+          },
+          "rechecked_by": "admin",
+          "rechecked_at": "2026-12-28T04:57:09+00:00"
         }
       ],
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "0bb8a50a23a8cf8ecc36b69125398c3622edfc3da4518b599c3c73b64d917c7c",
         "captured_by": "admin",
-        "captured_at": "2026-12-26"
+        "captured_at": "2026-12-28T04:57:09+00:00",
+        "verified_by": "admin",
+        "verified_at": "2026-12-26"
       }
     },
     {
@@ -946,11 +992,13 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "f0667e8d440a9ef5aa37d95cb288b7f548af75c89d85367e924dcaa8871eee9b",
         "captured_by": "admin",
-        "captured_at": "2026-12-26"
+        "captured_at": "2026-12-28T04:57:09+00:00",
+        "verified_by": "admin",
+        "verified_at": "2026-12-26"
       }
     },
     {
@@ -992,17 +1040,21 @@
             "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
             "linked_by": "admin",
             "linked_at": "2026-12-26"
-          }
+          },
+          "rechecked_by": "admin",
+          "rechecked_at": "2026-12-28T04:57:09+00:00"
         }
       ],
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "4f8af3be3a4205e5fc603ee08ab1258d6cd24dbb64e8274e8edb366607b9b322",
         "captured_by": "admin",
-        "captured_at": "2026-12-26"
+        "captured_at": "2026-12-28T04:57:09+00:00",
+        "verified_by": "admin",
+        "verified_at": "2026-12-26"
       }
     },
     {
@@ -1046,17 +1098,21 @@
             "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
             "linked_by": "admin",
             "linked_at": "2026-12-26"
-          }
+          },
+          "rechecked_by": "admin",
+          "rechecked_at": "2026-12-28T04:57:09+00:00"
         }
       ],
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "8dad8d8020e7d7443ee70253607c592d7a5ae788707d5362f6b95a1a2f2fdb19",
         "captured_by": "admin",
-        "captured_at": "2026-12-26"
+        "captured_at": "2026-12-28T04:57:09+00:00",
+        "verified_by": "admin",
+        "verified_at": "2026-12-26"
       }
     },
     {
@@ -1087,11 +1143,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "6c333bec8eab880ad0fb8c9d1156bf36a02f6f71a887e18356624c2b7c3d2909",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:09+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -1127,11 +1183,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "328771706091c704193a7e899918e1aa25c1645ec32ee63e67b55b74b99aed41",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:09+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -1165,11 +1221,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "aa2f64a7eedc823091465d68cc8cb41344618d61c81927fa3e04c24f4c4c1932",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:09+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -1205,11 +1261,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "4196e0bf5e0de5d7f38cae1399c1c7034154411127176b98a42d5392bd9d275b",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:09+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -1243,11 +1299,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "06642bcfd9923cf64d63ce77d8e2ed9fb8695fca68cda20f7483d2e4283f4ce5",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:09+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -1284,11 +1340,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "8a76755b7e1e0773f4a9a6f8862be149e05d8af35bc9e5b6e0ba9617fb674316",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:09+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -1322,11 +1378,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "6656a14488371d088867afaeb98ecc05aed28aed8440a973e6bcbaa36dc80938",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:09+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -1363,11 +1419,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "09dbce1c3f024d67d7cbb8fa486089f1c1696c7141a910866bc8f65ff5bc1f54",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:09+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -1401,11 +1457,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "002631458aa7e83a5ea7982c140581d8be538feac5b77cc2de763b3c7c6119ac",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:09+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -1442,11 +1498,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "5a85616da815e8ac3a6f11d6fde5d736ae66edec6074fbb3443043f1216d06ad",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:09+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -1480,11 +1536,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "3f27ccaa22d8ac1baf9e7bcae40ea58de0fcc2a0f608cc3555a10bf51d3d8010",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:09+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -1521,11 +1577,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "bfe06accd83a7d797640f4b63f2ec125e24b8d6af951a836253689a91b8162bd",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:09+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -1559,11 +1615,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "7a764336b8a0c86f356c843135a0705bc02b3c6a2f1357f5649fe46900b2045a",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:09+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -1602,11 +1658,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "a040436e4b05a092ddd494250936eabfefa595db7776403907ccf48b8f5658ca",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:09+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -1640,11 +1696,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "72c68f09a3213a66853c60133d976c44eb3fb6f46af12095e521a1a3599a5a40",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:09+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -1680,11 +1736,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "50ce7e66b13be9ac9c524a7697b605521ba0e46ebcf5c3700363644c8642b670",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:09+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -1718,11 +1774,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "aba0ebf174c09d6c775c806fde7ba64e13c36fb6ded6199135b5772261d77896",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -1758,11 +1814,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "ea7f00ebcf59820173d99d70eb4d328f735241dbe8fe75066e579a7db48a4fb4",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -1796,11 +1852,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "f7af7335cfd59fdbfa6c0de95ef781a0e1dfc2f6d321013322aca3c88086bc22",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -1836,11 +1892,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "26adffea7ca86f67fbe2235abeaec5e7df29d75777150d2417e6df241d58f807",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -1874,11 +1930,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "ca3b4461a82b3d58bd6f5aecf497481a247dcb4c29f454e7436e6accb5f3d0ea",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -1914,11 +1970,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "2d6c3db46432fe7d11f2aeb7361cfc1e9a6d8a414ac7c9b9892e676f013a6f5f",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -1952,11 +2008,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "addb86ba226e7e9875fff85f5753f7eaa54bb40bafa933b4bbe0782dee49d698",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -1994,11 +2050,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "42d152f78d1914a75e565e6945b902d10d98f45773bf820a073e0e7ece315c49",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -2032,11 +2088,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "31be09c3d53c62972112132519c2baa4ac10da23b6f8f4766506b3410e6a11ea",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -2073,11 +2129,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "cddc9b02352f71386cc62a745d37e58efe4a65e921f1607b63effac26d86bb0c",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -2111,11 +2167,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "d31a911ec9f188a17d3b9704dc14da9e1cf1ec9f83259252a9484e54f5b41585",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -2151,11 +2207,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "f946070f93059c8d7e584dfab0948413d210d0e8fe4304067b85b58054f88276",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -2189,11 +2245,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "48d978da50befafd4fbed69644999deb61390744e247b1cee3f1fb0e4973efb3",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -2229,11 +2285,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "62df08d28f63d7ed564fb01e2bc3527611be34f9f0af0b4cd5f17b0765a5f45f",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -2267,11 +2323,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "5f2ba566295a3b59d9c54be0758d8c7759e4cf0c7e936b4f8d6aa427ad998341",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -2307,11 +2363,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "dd4848964c5b28b78fd740085576fbe08a3a2565116e7cb1ca8e01d2ca2fd0e4",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -2345,11 +2401,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "12c200acd43d6c0e586a79eac0db5a1833c5f30193ee0f1b02ef2e3f833e02bf",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -2385,11 +2441,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "735095fb17282e004652844691703dd22e39cf9a4c7e15e95fadb9a8927bdcd2",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -2423,11 +2479,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "01bf955ccf487a71c10654f3830c72e17bb5fb1d97219eab56f510f6cffa035f",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -2463,11 +2519,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "10852d57c870949043ca7c95bba48af03e25bb89624c8b874c813df47a3dc94c",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -2501,11 +2557,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "692c080cd050173a1fc08db29d9bb89d0afd8db6ac861655f56cabe75a94421b",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -2542,11 +2598,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "1a9a943580a0ce575e2813932b6097212bd76ab5b359063b5a1e569c4e5762f6",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -2580,11 +2636,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "6ab9a0db0ce4cdcdca3a9055710f5cf33f1cdf51869a3b12a2a0e5a1394ebc0f",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -2620,11 +2676,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "b428076a90ec89c6d07cf7042d15c4329e3de98315a502bf65c7ba8c7e2b2ecf",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -2658,11 +2714,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "4c55c0e0d62bd12de55cde9c4e0dd266106cbf5e1f174ec6ff6e6c4c4b73882e",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -2699,11 +2755,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "77419b0df59142517307d2f6fcee9ac9b878e9fb90f14aae8cf9dd81129dd906",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -2737,11 +2793,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "1f127a595f3deb1f8c761c3605a72d1cf2802de32b4b44cc888cdcd6fd7c3bbf",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -2778,11 +2834,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "2e42b5df09cc2e2427f41319d772a153830cc8d46e4a806a625b2723ed7d89c2",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -2816,11 +2872,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "ec2fd109163b9ddc1a6f8b9f193f7a3d8dbb1b3a98a57e239e02a5119bc8087a",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -2857,11 +2913,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "f0667e8d440a9ef5aa37d95cb288b7f548af75c89d85367e924dcaa8871eee9b",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -2895,11 +2951,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "210134759c3a433a0dc0aa9f0de8a222af04b5a7b247226660c285459ce31570",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -2936,11 +2992,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "0bb8a50a23a8cf8ecc36b69125398c3622edfc3da4518b599c3c73b64d917c7c",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -2974,11 +3030,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "c1d46569eaed1d5af381b8ef78f065d48d4a1289a0a9874e7d51af8175acf369",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -3015,11 +3071,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "540da4d043852dbdfdfd874c80b6686e15759c984e8d1cb265652110993f7e0e",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -3053,11 +3109,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "34fd0ea7404e2abc8cc08fbd94859311b76588712d1cdbb2ba7d558710e51819",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -3094,11 +3150,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "a11a76bf20a6bf211f694dcac8a568dd4e736aefb7224334eec1146c858e8f57",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -3132,11 +3188,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "afa680e0bf2605ec2ab16064d574653bc8f192d9b11a06733897406942f2c00d",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -3174,11 +3230,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "09115748701d675474fb27a4eab1df5fa09772b2cb7e606752cb373747793f95",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -3212,11 +3268,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "8bb8421375d421f707e8d7d29c50368ec4bf12738c2c5e4fb682d0ca9ed2ec07",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -3254,11 +3310,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "f968ba1207d2175868f3f3685f479f7eeec5bba47fff856e7d0f272615bf6eca",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:18+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -3292,11 +3348,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "1fd1446f0f580c19606f1ea86a44109a474d58fb8f011264f10ebc14532279ad",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:19+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -3332,11 +3388,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "054e7180e2ab18e6d2fa2b1d2b1c5a1a2b556a1811b7663057f69b29f6707be6",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:19+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -3370,11 +3426,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "bc76ec5efb16157e178a12bc661cf85ddf0dcf038ee9db15f743d82269bfcc1a",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:19+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -3411,11 +3467,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "50ce7e66b13be9ac9c524a7697b605521ba0e46ebcf5c3700363644c8642b670",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:19+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -3449,11 +3505,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "3843f2d1302d8a5401254307098f4395d186654623a7d3f7d973fa2d1034ec04",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:19+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -3490,11 +3546,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "50ce7e66b13be9ac9c524a7697b605521ba0e46ebcf5c3700363644c8642b670",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:19+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -3528,11 +3584,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "c31512c25ff69e298d7c5c4e3c347fe6f9096f73e5be214f14c59a9a2167688a",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:19+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -3568,11 +3624,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "6e87527112d585588b866b2372dab99689c6c25c14a9e3afc36c1d4487891b7c",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:19+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -3606,11 +3662,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "dc9240154dff615287448a346ac9423fd80b5583448859829506e8279318bcf1",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:19+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -3646,11 +3702,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "dd8548901da3ee61d1e88fc2b90086d84fcb1da4cedd94c9ca11eb528d799dd0",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:19+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -3684,11 +3740,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "ee130fb37045f9769daafe2dd91bddff542ee5102139d81f2500959524a02853",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:19+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -3724,11 +3780,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "ff080af0661da12d576de4b634fc5332976d2344b96db61c1315e509871611a7",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:19+00:00",
+        "captured_at": "2026-12-28T04:57:10+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -3762,11 +3818,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "d1aef9e22896a420a9ab4eecc439d89cb46800fa7d8fe0e85e869b5564d1642e",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:19+00:00",
+        "captured_at": "2026-12-28T04:57:11+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -3802,11 +3858,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "54b46371b451d5a893ab89f3116fef03847aef6332252c32e80733742ad4ce40",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:19+00:00",
+        "captured_at": "2026-12-28T04:57:11+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -3840,11 +3896,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "f301e78dda2ee745c4d43c6a68c077b0446d1033631ca4592c337516ca25e163",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:19+00:00",
+        "captured_at": "2026-12-28T04:57:11+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
@@ -3879,11 +3935,11 @@
       "provenance": {
         "source_pdf_sha256": "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9",
         "ontology_sha256": "13c87fe6e3c507c0b800427f13e59a78ce128293d68e29cba4d790d83e3205b1",
-        "collection": "chemistry_grade8_8d2af059dcc1",
-        "index_signature": "8d2af059dcc1b2071f30defaaa829da2b3df9d28919f06dc0ba5442438a64fc6",
+        "collection": "chemistry_grade8_2f7525f37837_166822b9",
+        "index_signature": "2f7525f378372046c2715ba38758d2b8f6ee146583d6cc77f56cbae8ee0a0b8c",
         "quote_sha256": "f6fe88f154a1332bd0e9fa442f0278f732d81279bd812ab9c9d612ca12f59338",
         "captured_by": "admin",
-        "captured_at": "2026-12-27T13:44:19+00:00",
+        "captured_at": "2026-12-28T04:57:11+00:00",
         "verified_by": "admin",
         "verified_at": "2026-12-27"
       },
