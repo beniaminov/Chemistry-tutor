@@ -69,6 +69,22 @@ def make_wiki_chunk():
     }
 
 
+CHLORINE_OXIDES_QUESTION = (
+    "запишите четыре формулы оксидов хлора — бинарных соединений хлора "
+    "с кислородом"
+)
+
+
+def make_question_answer_wiki_chunk():
+    ontology = ontology_module.load_ontology()
+    matches = wiki.match_verified_question_answers(
+        CHLORINE_OXIDES_QUESTION, ontology
+    )
+    return wiki.question_answer_to_context_item(
+        matches[0]["question"], matches[0]["answer"]
+    )
+
+
 def evidence_json(status="answered", quotes=None, reason=""):
     if quotes is None:
         quotes = [{"text": "Фрагмент 1", "page": 1}]
@@ -197,6 +213,75 @@ class LocalRagTests(unittest.TestCase):
         self.assertEqual(answer_prompt.count("[Фрагмент "), 5)
         self.assertIn("тип wiki", answer_prompt)
         self.assertIn(f"«{ATOM_DEFINITION}» (страница 133)", answer_prompt)
+
+    def test_answer_uses_verified_question_answer_card_deterministically(self):
+        qa_chunk = make_question_answer_wiki_chunk()
+        result = rag.generate_answer(
+            CHLORINE_OXIDES_QUESTION,
+            [qa_chunk],
+            llm=None,
+            allow_local_llm=False,
+            ontology=ontology_module.load_ontology(),
+        )
+        self.assertEqual(result["status"], "answered")
+        self.assertEqual(result["backend"], "deterministic")
+        self.assertIn("Cl2O", result["answer"])
+        self.assertIn("Cl2O7", result["answer"])
+        self.assertEqual(result["pages"], [43])
+        self.assertIn(qa_chunk["quotes"][0]["text"], result["formatted"])
+        self.assertIn("Cl2O", result["formatted"])
+
+    def test_answer_falls_back_to_verified_question_answer_if_llm_refuses(self):
+        chunks = [make_question_answer_wiki_chunk()] + make_chunks(4)
+        context, fake = patched_model_context(
+            self,
+            [
+                answer_json(
+                    status="insufficient_context",
+                    answer="Недостаточно данных.",
+                    pages=(),
+                )
+            ],
+        )
+        with context[0], context[1], context[2], context[3]:
+            result = rag.generate_answer(CHLORINE_OXIDES_QUESTION, chunks)
+        self.assertEqual(result["status"], "answered")
+        self.assertEqual(result["backend"], "deterministic")
+        self.assertTrue(result["fallback"])
+        self.assertIn("Cl2O", result["answer"])
+        self.assertEqual(result["pages"], [43])
+        prompt = fake["llama"].calls[0][1]["content"]
+        self.assertIn("Проверенный ответ Wiki-карточки", prompt)
+        self.assertIn("Cl2O", prompt)
+        self.assertIn("тип wiki", prompt)
+
+    def test_retrieve_context_uses_verified_question_answer_card(self):
+        with patch.object(rag, "retrieve", return_value=make_chunks(5)):
+            items = rag.retrieve_context(
+                CHLORINE_OXIDES_QUESTION,
+                model=None,
+                ontology=ontology_module.load_ontology(),
+                use_wiki=True,
+            )
+        self.assertEqual(len(items), rag.LLM_MAX_CHUNKS)
+        self.assertEqual(items[0]["chunk_id"], "wiki:answer-08-01")
+        self.assertEqual(items[0]["wiki_card_id"], "answer-08-01")
+        self.assertIn("Cl2O", items[0]["heading"] + items[0]["text"])
+
+    def test_select_evidence_quotes_uses_verified_question_answer_card(self):
+        chunks = [make_question_answer_wiki_chunk()] + make_chunks(4)
+        evidence = rag.select_evidence_quotes(
+            CHLORINE_OXIDES_QUESTION,
+            chunks,
+            ontology=ontology_module.load_ontology(),
+        )
+        self.assertEqual(evidence["status"], "answered")
+        self.assertEqual(evidence["quotes"][0]["chunk_id"], "wiki:answer-08-01")
+        self.assertEqual(evidence["quotes"][0]["page"], 43)
+        self.assertEqual(
+            evidence["verified_wiki_answer"]["card_id"], "answer-08-01"
+        )
+        self.assertIn("Cl2O", evidence["verified_wiki_answer"]["answer"])
 
     def test_answer_drops_competing_acid_chunk_from_prompt(self):
         chunks = [
@@ -1288,6 +1373,60 @@ class WikiTests(unittest.TestCase):
         self.assertEqual(
             wiki.match_verified_cards("Что такое серная кислота?", ontology), []
         )
+
+    def test_rubric_question_paraphrase_matches_verified_answer_card(self):
+        ontology = ontology_module.load_ontology()
+        matches = wiki.match_verified_question_answers(
+            CHLORINE_OXIDES_QUESTION, ontology
+        )
+        self.assertEqual(len(matches), 1)
+        self.assertEqual(matches[0]["question"]["id"], "question-08-01")
+        self.assertEqual(matches[0]["answer"]["id"], "answer-08-01")
+        item = wiki.question_answer_to_context_item(
+            matches[0]["question"], matches[0]["answer"]
+        )
+        self.assertEqual(item["source_type"], "wiki")
+        self.assertEqual(item["chunk_id"], "wiki:answer-08-01")
+        self.assertEqual(item["source_pages"], [43, 44, 45])
+        self.assertEqual(item["wiki_question_card_id"], "question-08-01")
+        self.assertIn("Cl2O", item["wiki_answer"])
+        self.assertIn("Cl2O7", item["text"])
+        self.assertEqual(item["quotes"][0]["page"], 43)
+        self.assertEqual(
+            wiki.match_verified_question_answers("Что такое атом?", ontology), []
+        )
+        self.assertEqual(
+            wiki.match_verified_question_answers(
+                "Запишите уравнение взаимодействия цинка с соляной кислотой.",
+                ontology,
+            ),
+            [],
+        )
+
+    def test_question_answer_match_requires_current_answer_provenance(self):
+        ontology = ontology_module.load_ontology()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp_path = Path(temp_dir) / "wiki_cards.json"
+            cards = [
+                copy.deepcopy(card)
+                for card in wiki.load_wiki_cards()
+                if card["id"] in ("question-08-01", "answer-08-01")
+            ]
+            answer = next(
+                card for card in cards if card["id"] == "answer-08-01"
+            )
+            answer["provenance"] = {
+                **(answer.get("provenance") or {}),
+                "ontology_sha256": "0" * 64,
+            }
+            wiki.save_wiki_cards(cards, temp_path)
+            with patch.object(wiki, "WIKI_PATH", temp_path):
+                self.assertEqual(
+                    wiki.match_verified_question_answers(
+                        CHLORINE_OXIDES_QUESTION, ontology
+                    ),
+                    [],
+                )
 
     def test_stale_provenance_card_is_not_matched(self):
         ontology = ontology_module.load_ontology()

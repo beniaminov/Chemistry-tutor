@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import re
+from collections import Counter
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -571,6 +572,149 @@ def match_verified_cards(question: str, ontology=None, limit: int = 1) -> list[d
             scored.append((best, card["id"], card))
     scored.sort(key=lambda item: (-item[0], item[1]))
     return [card for _score, _id, card in scored[:limit]]
+
+
+def _linked_answer_card(question_card: dict, cards: list[dict]) -> dict | None:
+    """Return the verified answer card linked to a rubric question card."""
+    by_id = {
+        card.get("id"): card
+        for card in cards
+        if isinstance(card, dict) and isinstance(card.get("id"), str)
+    }
+    relations = question_card.get("relations", [])
+    if isinstance(relations, list):
+        for relation in relations:
+            if not isinstance(relation, dict):
+                continue
+            if relation.get("predicate") != "ответ":
+                continue
+            if relation.get("target_type", "wiki") != "wiki":
+                continue
+            answer = by_id.get(relation.get("target"))
+            if answer is not None and card_type(answer) == "ответ":
+                return answer
+    # Reverse lookup keeps cards usable if the question relation was omitted.
+    for card in cards:
+        if card_type(card) != "ответ":
+            continue
+        for relation in card.get("relations", []) or []:
+            if not isinstance(relation, dict):
+                continue
+            if (
+                relation.get("predicate") == "вопрос"
+                and relation.get("target_type", "wiki") == "wiki"
+                and relation.get("target") == question_card.get("id")
+            ):
+                return card
+    return None
+
+
+def _question_similarity(
+    question_tokens: tuple[str, ...], title_tokens: tuple[str, ...]
+) -> tuple[float, float, int]:
+    """Return (F1, question coverage, overlap) on lemma tokens."""
+    if len(question_tokens) < 2 or len(title_tokens) < 2:
+        return 0.0, 0.0, 0
+    question_counts = Counter(question_tokens)
+    title_counts = Counter(title_tokens)
+    overlap = sum((question_counts & title_counts).values())
+    if overlap < 2:
+        return 0.0, 0.0, overlap
+    question_total = sum(question_counts.values())
+    title_total = sum(title_counts.values())
+    coverage = overlap / question_total
+    f1 = 2 * overlap / (question_total + title_total)
+    if coverage < 0.8 or f1 < 0.3:
+        return f1, coverage, overlap
+    return f1, coverage, overlap
+
+
+def match_verified_question_answers(
+    question: str, ontology=None, limit: int = 1
+) -> list[dict]:
+    """Match a user question to verified textbook rubric question-answer pairs."""
+    if ontology is None:
+        ontology = load_ontology()
+    question_tokens = _lemma_tokens(question)
+    if len(question_tokens) < 2:
+        return []
+    cards = load_wiki_cards()
+    current_ontology_sha = ontology_sha256()
+    scored: list[tuple[float, float, str, dict, dict]] = []
+    for card in cards:
+        if card.get("status") != "verified":
+            continue
+        if card_type(card) != "вопрос":
+            continue
+        if not _card_is_current(card, current_ontology_sha):
+            continue
+        title_tokens = _lemma_tokens(str(card.get("title", "")))
+        f1, coverage, overlap = _question_similarity(
+            question_tokens, title_tokens
+        )
+        if overlap < 2 or coverage < 0.8 or f1 < 0.3:
+            continue
+        answer = _linked_answer_card(card, cards)
+        if answer is None or answer.get("status") != "verified":
+            continue
+        if not _card_is_current(answer, current_ontology_sha):
+            continue
+        scored.append((f1, coverage, str(card.get("id", "")), card, answer))
+    scored.sort(key=lambda item: (-item[0], -item[1], item[2]))
+    return [
+        {"question": question_card, "answer": answer_card}
+        for _f1, _coverage, _card_id, question_card, answer_card in scored[:limit]
+    ]
+
+
+def _answer_card_body(definition: str) -> str:
+    value = (definition or "").strip()
+    if "»:" in value:
+        body = value.split("»:", 1)[1].strip()
+        if body:
+            return body
+    return value
+
+
+def question_answer_to_context_item(question_card: dict, answer_card: dict) -> dict:
+    """Convert a verified question-answer pair to one wiki context chunk."""
+    answer_pages = sorted(int(page) for page in answer_card["source_pages"])
+    question_pages = sorted(
+        int(page) for page in question_card.get("source_pages", [])
+    )
+    pages = sorted(set(answer_pages) | set(question_pages))
+    quote_page = answer_pages[0] if answer_pages else pages[0]
+    answer_text = _answer_card_body(answer_card["definition"])
+    return {
+        "page": pages[0],
+        "source_pages": pages,
+        "chunk_id": f"wiki:{answer_card['id']}",
+        "heading": question_card["title"],
+        "text": answer_text,
+        "source_type": "wiki",
+        "ontology_uris": list(
+            dict.fromkeys(
+                [
+                    *question_card.get("ontology_uris", []),
+                    *answer_card.get("ontology_uris", []),
+                ]
+            )
+        ),
+        "dense_score": 0.0,
+        "quotes": [
+            {"text": answer_card["quote"].strip(), "page": quote_page},
+        ],
+        "provenance": {
+            "source": "учебник",
+            "pages": pages,
+            "verified_by": answer_card.get("verified_by", ""),
+            "verified_at": answer_card.get("verified_at", ""),
+        },
+        "wiki_card_id": answer_card["id"],
+        "wiki_card_type": "ответ",
+        "wiki_question_card_id": question_card["id"],
+        "wiki_answer": answer_text,
+    }
 
 
 def card_to_context_item(card: dict) -> dict:
