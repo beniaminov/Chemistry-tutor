@@ -572,6 +572,30 @@ details summary {
   color: var(--primary);
 }
 
+.draft-creator summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.draft-creator summary::-webkit-details-marker {
+  display: none;
+}
+
+.draft-creator summary::after {
+  content: "▾";
+  font-size: 0.85em;
+}
+
+.draft-creator[open] summary {
+  margin-bottom: 0.9rem;
+}
+
+.draft-creator[open] summary::after {
+  content: "▴";
+}
+
 @media (max-width: 760px) {
   .wrap {
     width: min(1120px, 100% - 1.2rem);

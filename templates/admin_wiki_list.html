@@ -13,22 +13,24 @@
 {% endif %}
 
 <section class="card">
-  <h2>Создать черновик по термину</h2>
-  <form method="post" action="/admin/wiki/draft" class="grid-form">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <label for="term">Термин *</label>
-    <input id="term" name="term" type="text" required placeholder="Например: Кислород">
-    <label for="card_id">ID карточки (латиницей, необязательно)</label>
-    <input id="card_id" name="card_id" type="text" pattern="[a-z0-9-]+">
-    <label for="aliases">Синонимы (через запятую)</label>
-    <input id="aliases" name="aliases" type="text">
-    <label for="topic">Тема</label>
-    <input id="topic" name="topic" type="text">
-    <label class="checkbox-row"><input type="checkbox" name="replace" value="1"> Заменить существующую карточку (включая проверенную)</label>
-    <div class="form-actions">
-      <button type="submit" class="primary-button">Сгенерировать черновик</button>
-    </div>
-  </form>
+  <details class="draft-creator">
+    <summary class="primary-button">Создать черновик</summary>
+    <form method="post" action="/admin/wiki/draft" class="grid-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label for="term">Термин *</label>
+      <input id="term" name="term" type="text" required placeholder="Например: Кислород">
+      <label for="card_id">ID карточки (латиницей, необязательно)</label>
+      <input id="card_id" name="card_id" type="text" pattern="[a-z0-9-]+">
+      <label for="aliases">Синонимы (через запятую)</label>
+      <input id="aliases" name="aliases" type="text">
+      <label for="topic">Тема</label>
+      <input id="topic" name="topic" type="text">
+      <label class="checkbox-row"><input type="checkbox" name="replace" value="1"> Заменить существующую карточку (включая проверенную)</label>
+      <div class="form-actions">
+        <button type="submit" class="primary-button">Сгенерировать черновик</button>
+      </div>
+    </form>
+  </details>
 </section>
 
 <section class="card">
