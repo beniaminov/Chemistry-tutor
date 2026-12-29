@@ -1159,6 +1159,14 @@ class WebStage5Tests(unittest.TestCase):
             self.assertIn('<option value="Связано с"></option>', response.text)
             self.assertIn('value="Связано с"', response.text)
             self.assertIn('value="molecule" selected', response.text)
+            self.assertIn('data-ontology-uri-links', response.text)
+            self.assertIn('href="/ontology?uri=', response.text)
+            self.assertIn(">http://example.org/chemistry#Atom</a>", response.text)
+            self.assertIn(
+                '<a class="relation-target-link" data-relation-target-link '
+                'href="/admin/wiki/molecule">Молекула</a>',
+                response.text,
+            )
 
             response = client.post(
                 "/admin/wiki/atom/verify", data={"csrf_token": csrf}

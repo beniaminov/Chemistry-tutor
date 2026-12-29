@@ -379,6 +379,24 @@
     poll();
   }
 
+  function updateRelationTargetLink(row) {
+    var select = row.querySelector("select[name^='relation_target_']");
+    var link = row.querySelector("[data-relation-target-link]");
+    if (!select || !link) {
+      return;
+    }
+    var option = select.options[select.selectedIndex];
+    if (option && option.value) {
+      link.href = "/admin/wiki/" + encodeURIComponent(option.value);
+      link.textContent = option.textContent;
+      link.hidden = false;
+    } else {
+      link.hidden = true;
+      link.textContent = "";
+      link.removeAttribute("href");
+    }
+  }
+
   function initWikiRelationRows() {
     var containers = document.querySelectorAll("[data-relation-rows]");
     Array.prototype.forEach.call(containers, function (container) {
@@ -388,6 +406,10 @@
       if (!list || !addButton || !template) {
         return;
       }
+      Array.prototype.forEach.call(
+        list.querySelectorAll("[data-relation-row]"),
+        updateRelationTargetLink
+      );
       var nextIndex = 0;
       Array.prototype.forEach.call(
         list.querySelectorAll("[name^='relation_predicate_']"),
@@ -418,9 +440,27 @@
           });
         });
         list.appendChild(fragment);
+        updateRelationTargetLink(row);
         var input = row.querySelector("input");
         if (input) {
           input.focus();
+        }
+      });
+      list.addEventListener("change", function (event) {
+        var target = event.target;
+        if (!target || !target.name || target.name.indexOf("relation_target_") !== 0) {
+          return;
+        }
+        var row = target;
+        while (
+          row &&
+          row !== list &&
+          row.getAttribute("data-relation-row") === null
+        ) {
+          row = row.parentElement;
+        }
+        if (row && row !== list) {
+          updateRelationTargetLink(row);
         }
       });
       list.addEventListener("click", function (event) {
@@ -447,9 +487,41 @@
     });
   }
 
+  function initWikiOntologyLinks() {
+    var textarea = document.getElementById("ontology_uris");
+    var container = document.querySelector("[data-ontology-uri-links]");
+    if (!textarea || !container) {
+      return;
+    }
+    var list = container.querySelector(".uri-list");
+    if (!list) {
+      return;
+    }
+    var update = function () {
+      var uris = textarea.value
+        .split(/\r?\n/)
+        .map(function (line) {
+          return line.trim();
+        })
+        .filter(Boolean);
+      list.textContent = "";
+      uris.forEach(function (uri) {
+        var li = document.createElement("li");
+        var link = document.createElement("a");
+        link.href = "/ontology?uri=" + encodeURIComponent(uri);
+        link.textContent = uri;
+        li.appendChild(link);
+        list.appendChild(li);
+      });
+      container.hidden = uris.length === 0;
+    };
+    textarea.addEventListener("input", update);
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     initChat();
     initJobs();
     initWikiRelationRows();
+    initWikiOntologyLinks();
   });
 })();

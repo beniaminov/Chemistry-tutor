@@ -330,6 +330,16 @@ textarea {
   font-size: 0.9rem;
 }
 
+.relation-target-link:not([hidden]) {
+  display: inline-block;
+  margin-top: 0.3rem;
+  font-size: 0.9rem;
+}
+
+.ontology-uri-links ul {
+  margin: 0.15rem 0 0;
+}
+
 .relation-row input,
 .relation-row select {
   width: 100%;

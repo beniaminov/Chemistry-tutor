@@ -55,6 +55,14 @@
         <option value="{{ entry.uri }}">{{ entry.labels[0] if entry.labels else entry.local_name }}</option>
       {% endfor %}
     </datalist>
+    <div class="muted ontology-uri-links" data-ontology-uri-links {% if not card.ontology_uris %}hidden{% endif %}>
+      <span>Открыть понятия онтологии:</span>
+      <ul class="uri-list">
+        {% for uri in card.ontology_uris or [] %}
+          <li><a href="/ontology?uri={{ uri | urlencode }}">{{ uri }}</a></li>
+        {% endfor %}
+      </ul>
+    </div>
     <label for="examples">Примеры (по одному на строку)</label>
     <textarea id="examples" name="examples" rows="3">{{ examples_text }}</textarea>
     <input type="hidden" name="relation_rows_present" value="1">
@@ -76,6 +84,11 @@
                   <option value="{{ target.id }}" {% if target.id == row.target %}selected{% endif %}>{{ target.title }}</option>
                 {% endfor %}
               </select>
+              {% if row.target and row.target_title %}
+                <a class="relation-target-link" data-relation-target-link href="/admin/wiki/{{ row.target | urlencode }}">{{ row.target_title }}</a>
+              {% else %}
+                <a class="relation-target-link" data-relation-target-link hidden></a>
+              {% endif %}
             </div>
             <button type="button" class="remove-relation-button" data-remove-relation>Удалить</button>
           </div>
@@ -104,6 +117,7 @@
               <option value="{{ target.id }}">{{ target.title }}</option>
             {% endfor %}
           </select>
+          <a class="relation-target-link" data-relation-target-link hidden></a>
         </div>
         <button type="button" class="remove-relation-button" data-remove-relation>Удалить</button>
       </div>

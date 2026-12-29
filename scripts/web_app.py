@@ -1281,6 +1281,18 @@ class WebRequestHandler(BaseHTTPRequestHandler):
                 str(item.get("id", "")),
             ),
         )
+        targets_by_id = {str(item["id"]): item for item in relation_targets}
+        relation_rows = [
+            {
+                **row,
+                "target_title": str(
+                    targets_by_id.get(str(row.get("target", "")), {}).get(
+                        "title", ""
+                    )
+                ),
+            }
+            for row in relation_rows
+        ]
         relation_names = wiki.load_relation_names(self.app.config.wiki_path)
         for row in relation_rows:
             predicate = str(row.get("predicate", "")).strip()
