@@ -118,6 +118,155 @@
     });
   }
 
+  var DERIVATION_STEP_KIND_LABELS = {
+    quote: "Цитата учебника",
+    ontology: "Факт онтологии",
+    rule: "Правило",
+    computation: "Вычисление",
+    hypothesis: "Гипотеза",
+    conclusion: "Вывод"
+  };
+
+  var DERIVATION_STATUS_LABELS = {
+    proven: "доказано",
+    partial: "частично подтверждено",
+    not_proven: "не доказано"
+  };
+
+  function renderDerivationSource(source) {
+    if (!source || typeof source !== "object") {
+      return null;
+    }
+    var sourceType = String(source.type || "");
+    var container = document.createElement("div");
+    container.className = "derivation-source";
+    if (sourceType === "textbook") {
+      container.appendChild(document.createTextNode("Источник: учебник, "));
+      appendLink(container, pageUrl(source.page), "с. " + source.page);
+      if (source.card_id) {
+        container.appendChild(
+          document.createTextNode(" (карточка Wiki: " + source.card_id + ")")
+        );
+      }
+      if (source.quote) {
+        container.appendChild(document.createTextNode(" — «" + source.quote + "»"));
+      }
+      return container;
+    }
+    if (sourceType === "ontology") {
+      container.appendChild(document.createTextNode("Источник: онтология, "));
+      var uri = String(source.uri || "");
+      appendLink(container, ontologyUrl(uri), source.label || uri);
+      if (source.predicate) {
+        container.appendChild(document.createTextNode(" · " + source.predicate));
+      }
+      if (source.object_uri) {
+        container.appendChild(document.createTextNode(" → "));
+        appendLink(container, ontologyUrl(source.object_uri), source.object_uri);
+      }
+      if (source.value !== undefined && source.value !== null) {
+        container.appendChild(document.createTextNode(" · " + source.value));
+      }
+      return container;
+    }
+    if (sourceType === "rule") {
+      container.appendChild(
+        document.createTextNode("Источник: правило " + (source.rule_id || ""))
+      );
+      if (source.page) {
+        container.appendChild(document.createTextNode(", "));
+        appendLink(container, pageUrl(source.page), "с. " + source.page);
+      }
+      if (source.quote) {
+        container.appendChild(document.createTextNode(" — «" + source.quote + "»"));
+      }
+      return container;
+    }
+    if (sourceType === "computation") {
+      container.textContent =
+        "Источник: вычисление — " + String(source.details || "");
+      return container;
+    }
+    if (sourceType === "derivation") {
+      var premises = Array.isArray(source.premises) ? source.premises : [];
+      container.textContent =
+        "Источник: вывод из посылок " + premises.join(", ");
+      return container;
+    }
+    if (sourceType === "hypothesis") {
+      container.textContent =
+        "Источник: гипотеза — " + String(source.reason || "");
+      return container;
+    }
+    return null;
+  }
+
+  function renderDerivation(data) {
+    var block = document.getElementById("answer-derivation-block");
+    var meta = document.getElementById("answer-derivation-meta");
+    var list = document.getElementById("answer-derivation-steps");
+    if (!block || !meta || !list) {
+      return;
+    }
+    var derivation = data && data.derivation;
+    var steps =
+      derivation && Array.isArray(derivation.steps) ? derivation.steps : [];
+    meta.textContent = "";
+    list.textContent = "";
+    if (!derivation || !steps.length) {
+      block.hidden = true;
+      return;
+    }
+    var status = String(derivation.status || "not_proven");
+    var statusLabel = DERIVATION_STATUS_LABELS[status] || status;
+    var metaParts = ["Статус: " + statusLabel + " (" + status + ")"];
+    if (derivation.engine) {
+      metaParts.push("Движок: " + derivation.engine);
+    }
+    if (derivation.reason) {
+      metaParts.push(String(derivation.reason));
+    }
+    meta.textContent = metaParts.join(" · ");
+
+    steps.forEach(function (step) {
+      if (!step || typeof step !== "object") {
+        return;
+      }
+      var li = document.createElement("li");
+      li.className = "derivation-step";
+      var header = document.createElement("div");
+      header.className = "derivation-step-header";
+      var kind = String(step.kind || "");
+      var badge = document.createElement("span");
+      badge.className = "badge derivation-kind";
+      badge.textContent = DERIVATION_STEP_KIND_LABELS[kind] || kind;
+      header.appendChild(badge);
+      if (step.index !== undefined && step.index !== null) {
+        header.appendChild(document.createTextNode(" Шаг " + step.index));
+      }
+      li.appendChild(header);
+
+      var statement = document.createElement("div");
+      statement.className = "derivation-statement";
+      statement.textContent = String(step.statement || "");
+      li.appendChild(statement);
+
+      var premises = Array.isArray(step.premises) ? step.premises : [];
+      if (premises.length) {
+        var premisesNode = document.createElement("div");
+        premisesNode.className = "derivation-premises";
+        premisesNode.textContent = "Посылки: " + premises.join(", ");
+        li.appendChild(premisesNode);
+      }
+      var sourceNode = renderDerivationSource(step.source);
+      if (sourceNode) {
+        li.appendChild(sourceNode);
+      }
+      list.appendChild(li);
+    });
+    block.hidden = false;
+  }
+
   function initChat() {
     var form = document.getElementById("chat-form");
     if (!form) {
@@ -183,6 +332,7 @@
           var explanation = (data.explanation || "").trim();
           setRichText("answer-explanation", explanation);
           showBlock("answer-explanation-block", Boolean(explanation));
+          renderDerivation(data);
 
           var quotes = Array.isArray(data.quotes) ? data.quotes : [];
           var statements = Array.isArray(data.statements) ? data.statements : [];

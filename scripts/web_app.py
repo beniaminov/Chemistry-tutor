@@ -31,6 +31,7 @@ if str(ROOT) not in sys.path:
 
 from scripts import auth  # noqa: E402
 from scripts import external_llm  # noqa: E402
+from scripts import fast_path  # noqa: E402
 from scripts import jobs as jobs_module  # noqa: E402
 from scripts import local_rag as rag  # noqa: E402
 from scripts import ontology as ontology_module  # noqa: E402
@@ -364,9 +365,28 @@ def render_textbook_page(
 
 
 def local_rag_question(question: str, *, config: WebConfig | None = None) -> dict:
-    """Production RAG call: local retrieval plus external LLM when configured."""
+    """Production RAG call: fast-path first, otherwise local retrieval plus LLM."""
     started = time.perf_counter()
     config = config or WebConfig()
+    try:
+        fast_result = fast_path.try_fast_answer(
+            question,
+            wiki_path=config.wiki_path,
+            ontology_path=config.ontology_path,
+        )
+    except Exception:  # noqa: BLE001 - fast-path failure must fall back to RAG
+        fast_result = None
+    if fast_result is not None:
+        fast_result.setdefault("related_quotes", [])
+        fast_result.setdefault("short_answer", "")
+        fast_result.setdefault("backend", "fast_path")
+        fast_result.setdefault("llm_backend", "none")
+        fast_result.setdefault("fallback", False)
+        fast_result["sources"] = build_web_sources(fast_result, [])
+        fast_result["elapsed_seconds"] = round(
+            time.perf_counter() - started, 3
+        )
+        return fast_result
     model = rag.load_embeddings()
     model.max_seq_length = 512
     chunks = rag.retrieve_context(

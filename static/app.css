@@ -429,6 +429,39 @@ button:disabled {
   margin-top: 0.4rem;
 }
 
+.derivation-list {
+  padding-left: 1.4rem;
+}
+
+.derivation-step {
+  margin-bottom: 0.75rem;
+}
+
+.derivation-step-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.derivation-kind {
+  background: var(--accent);
+  color: var(--primary);
+}
+
+.derivation-statement {
+  margin-top: 0.2rem;
+  white-space: pre-wrap;
+}
+
+.derivation-source,
+.derivation-premises {
+  margin-top: 0.2rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+  word-break: break-word;
+}
+
 .uri-list {
   word-break: break-all;
 }

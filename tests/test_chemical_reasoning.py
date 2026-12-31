@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 import scripts.chemical_reasoning as chemistry
 import scripts.local_rag as rag
+from scripts.derivation import validate_derivation
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -47,6 +48,21 @@ class ChemicalReasoningTests(unittest.TestCase):
                     item["source_page"],
                 )
                 self.assertEqual(result["quotes"][1]["page"], 51)
+                self.assertEqual(result["derivation"]["status"], "proven")
+                self.assertEqual(
+                    validate_derivation(result["derivation"]), []
+                )
+                self.assertEqual(
+                    [
+                        step["kind"]
+                        for step in result["derivation"]["steps"]
+                    ],
+                    ["quote", "rule", "computation", "conclusion"],
+                )
+                self.assertEqual(
+                    result["derivation"]["steps"][0]["source"]["page"],
+                    item["source_page"],
+                )
 
     def test_parser_counts_atoms_inside_nested_groups(self):
         self.assertEqual(

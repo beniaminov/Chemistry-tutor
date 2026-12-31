@@ -1437,6 +1437,11 @@ class WebStage5Tests(unittest.TestCase):
                 self.assertIn("answer-short-block", chat_html)
                 self.assertIn("answer-statements-block", chat_html)
                 self.assertIn("answer-related-block", chat_html)
+                self.assertIn("answer-derivation-block", chat_html)
+                self.assertIn("answer-derivation-steps", chat_html)
+                self.assertIn("renderDerivation", app_js)
+                self.assertIn("derivation-step", app_js)
+                self.assertIn("derivation-source", app_js)
         finally:
             self.config.source_pdf = original_pdf
 

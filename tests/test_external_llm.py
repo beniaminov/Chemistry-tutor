@@ -17,6 +17,8 @@ import scripts.local_rag as rag
 import scripts.web_app as web_app
 
 ATOM_QUESTION = "Что такое атом?"
+# A regular-RAG question the deterministic fast-path router does not claim.
+NON_FAST_QUESTION = "Опишите строение атома."
 ATOM_DEFINITION = (
     "Атом — это наименьшая электронейтральная частица вещества, "
     "состоящая из ядра и электронной оболочки."
@@ -613,7 +615,9 @@ class ExternalGenerationIntegrationTests(unittest.TestCase):
                     side_effect=AssertionError("local LLM must not be loaded"),
                 ),
             ):
-                result = web_app.local_rag_question(ATOM_QUESTION, config=config)
+                result = web_app.local_rag_question(
+                    NON_FAST_QUESTION, config=config
+                )
         self.assertEqual(result["status"], "answered")
         self.assertEqual(result["backend"], "deterministic")
         self.assertEqual(result["llm_backend"], "none")
@@ -641,7 +645,9 @@ class ExternalGenerationIntegrationTests(unittest.TestCase):
                 side_effect=AssertionError("reranker must stay cached"),
             ),
         ):
-            result = web_app.local_rag_question(ATOM_QUESTION, config=config)
+            result = web_app.local_rag_question(
+                NON_FAST_QUESTION, config=config
+            )
         self.assertEqual(result["backend"], "external:test/model")
         self.assertEqual(result["pages"], [1])
         self.assertEqual(result["sources"][0]["page"], 1)
@@ -683,7 +689,9 @@ class ExternalGenerationIntegrationTests(unittest.TestCase):
                         external_llm, "build_client", return_value=fake_llm
                     ) as build,
                 ):
-                    result = web_app.local_rag_question(ATOM_QUESTION, config=config)
+                    result = web_app.local_rag_question(
+                        NON_FAST_QUESTION, config=config
+                    )
         build.assert_called_once()
         self.assertTrue(build.call_args.args[0]["configured"])
         self.assertTrue(build.call_args.kwargs.get("prefer_local_bridge"))

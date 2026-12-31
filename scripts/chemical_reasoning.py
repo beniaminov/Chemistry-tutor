@@ -8,6 +8,14 @@ from dataclasses import dataclass
 from fractions import Fraction
 from functools import reduce
 
+from scripts.derivation import (
+    build_derivation,
+    computation_source,
+    derivation_source,
+    make_step,
+    rule_source,
+    textbook_source,
+)
 from scripts.text_processing import canonicalize_formulas, normalize_yo
 
 
@@ -459,10 +467,62 @@ def answer_grounded_equation(
             "chunk_id": f"rule:{rule_quote['id']}",
         },
     ]
+    answer_text = f"Сбалансированное уравнение: {balanced.render()}."
+    computation_details = (
+        f"Коэффициенты: {balanced.render()}; проверка атомов: "
+        f"{balanced.render_atom_counts()}"
+    )
+    derivation = build_derivation(
+        "chemical_equation_balancer",
+        [
+            make_step(
+                "quote",
+                (
+                    "Схема реакции подтверждена цитатой учебника: "
+                    f"«{source_quote['text']}»."
+                ),
+                textbook_source(
+                    int(source_quote["page"]),
+                    str(source_quote["text"]),
+                    chunk_id=str(source_quote.get("chunk_id") or "textbook-equation"),
+                    card_id=source_quote.get("card_id"),
+                ),
+            ),
+            make_step(
+                "rule",
+                (
+                    "Применяется закон сохранения массы веществ: число атомов "
+                    "каждого элемента в левой и правой частях уравнения должно "
+                    "быть одинаковым."
+                ),
+                rule_source(
+                    str(rule_quote["id"]),
+                    page=int(rule_quote["page"]),
+                    quote=str(rule_quote["quote"]),
+                    chunk_id=f"rule:{rule_quote['id']}",
+                ),
+            ),
+            make_step(
+                "computation",
+                (
+                    "Подобраны наименьшие целые положительные коэффициенты и "
+                    f"проверен баланс атомов: {balanced.render_atom_counts()}."
+                ),
+                computation_source(computation_details),
+            ),
+            make_step(
+                "conclusion",
+                answer_text,
+                derivation_source([1, 2, 3]),
+                premises=[1, 2, 3],
+            ),
+        ],
+        reason="Коэффициенты однозначно определяются балансом атомов.",
+    )
     return {
         "status": "answered",
         "definition": "",
-        "answer": f"Сбалансированное уравнение: {balanced.render()}.",
+        "answer": answer_text,
         "explanation": (
             f"Проверка сохранения атомов: {balanced.render_atom_counts()}. "
             "Коэффициенты приведены к наименьшим целым положительным числам."
@@ -476,6 +536,7 @@ def answer_grounded_equation(
                 for element, counts in balanced.atom_counts.items()
             },
         },
+        "derivation": derivation,
     }
 
 

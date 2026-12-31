@@ -3226,6 +3226,8 @@ def generate_answer(
         "llm_backend": llm_backend,
         "fallback": fallback,
     }
+    if isinstance(answer_data.get("derivation"), dict):
+        result["derivation"] = answer_data["derivation"]
     if llm_failure:
         result["llm_error"] = llm_failure
     result["formatted"] = format_answer(result, question)

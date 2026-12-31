@@ -529,14 +529,21 @@ def _card_is_current(card: dict, ontology_sha: str) -> bool:
     return True
 
 
-def match_verified_cards(question: str, ontology=None, limit: int = 1) -> list[dict]:
+def match_verified_cards(
+    question: str,
+    ontology=None,
+    limit: int = 1,
+    *,
+    wiki_path: str | Path | None = None,
+    ontology_path: str | Path | None = None,
+) -> list[dict]:
     """Return verified cards whose aliases match the question's main concept."""
     if ontology is None:
-        ontology = load_ontology()
+        ontology = load_ontology(ontology_path)
     if not _question_targets_concept(question):
         return []
-    cards = load_wiki_cards()
-    current_ontology_sha = ontology_sha256()
+    cards = load_wiki_cards(wiki_path)
+    current_ontology_sha = ontology_sha256(ontology_path)
     question_tokens = _lemma_tokens(question)
     if not question_tokens:
         return []
@@ -630,16 +637,21 @@ def _question_similarity(
 
 
 def match_verified_question_answers(
-    question: str, ontology=None, limit: int = 1
+    question: str,
+    ontology=None,
+    limit: int = 1,
+    *,
+    wiki_path: str | Path | None = None,
+    ontology_path: str | Path | None = None,
 ) -> list[dict]:
     """Match a user question to verified textbook rubric question-answer pairs."""
     if ontology is None:
-        ontology = load_ontology()
+        ontology = load_ontology(ontology_path)
     question_tokens = _lemma_tokens(question)
     if len(question_tokens) < 2:
         return []
-    cards = load_wiki_cards()
-    current_ontology_sha = ontology_sha256()
+    cards = load_wiki_cards(wiki_path)
+    current_ontology_sha = ontology_sha256(ontology_path)
     scored: list[tuple[float, float, str, dict, dict]] = []
     for card in cards:
         if card.get("status") != "verified":
