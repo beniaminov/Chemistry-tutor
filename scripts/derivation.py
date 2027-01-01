@@ -404,15 +404,11 @@ def validate_derivation(derivation: Any) -> list[str]:
                 if isinstance(step, dict)
             )
         )
-        if "zommer" not in cited_books:
+        if not cited_books:
             errors.append(
-                "proven derivation requires Zommer book page evidence "
-                "(zommer source or zommer_page/zommer_quote)"
-            )
-        if "textbook" not in cited_books:
-            errors.append(
-                "proven derivation requires 8th-grade textbook page evidence "
-                "(textbook source or textbook_page/textbook_quote)"
+                "proven derivation requires page evidence from the 8th-grade "
+                "textbook or the Zommer book (textbook/zommer source or "
+                "textbook_page/textbook_quote/zommer_page/zommer_quote)"
             )
     if status == "not_proven" and strength != "none":
         errors.append("not_proven derivation must have none strength")

@@ -387,23 +387,18 @@ def _valid_ontology_uris(raw: Any, ontology) -> list[str]:
 
 
 def _entry_source_fields(uri: str, ontology) -> dict | None:
-    """Return annotated page/quote pairs for an ontology resource."""
+    """Return available annotated page/quote pairs for an ontology resource."""
     entry = ontology.by_uri.get(uri)
     if entry is None:
         return None
-    if not (
-        entry.zommer_page
-        and entry.zommer_quote
-        and entry.textbook_page
-        and entry.textbook_quote
-    ):
-        return None
-    return {
-        "zommer_page": entry.zommer_page,
-        "zommer_quote": entry.zommer_quote,
-        "textbook_page": entry.textbook_page,
-        "textbook_quote": entry.textbook_quote,
-    }
+    fields: dict[str, object] = {}
+    if entry.textbook_page and entry.textbook_quote:
+        fields["textbook_page"] = entry.textbook_page
+        fields["textbook_quote"] = entry.textbook_quote
+    if entry.zommer_page and entry.zommer_quote:
+        fields["zommer_page"] = entry.zommer_page
+        fields["zommer_quote"] = entry.zommer_quote
+    return fields or None
 
 
 def _entry_annotation_kwargs(uri: str, ontology) -> dict:
@@ -419,36 +414,42 @@ def _citation_steps(uri: str, ontology, *, context: str = "") -> list[dict]:
     label = entry.labels[0] if entry.labels else entry.local_name
     prefix = f" ({context})" if context else ""
     local = entry.local_name
-    return [
-        make_step(
-            "quote",
-            (
-                f"Учебник 8 класса, с. {fields['textbook_page']}"
-                f"{prefix} ({label}): «{fields['textbook_quote']}»."
-            ),
-            textbook_source(
-                fields["textbook_page"],
-                fields["textbook_quote"],
-                chunk_id=f"ontology:{local}:textbook",
-            ),
-        ),
-        make_step(
-            "quote",
-            (
-                f"Книга Зоммера, с. {fields['zommer_page']}"
-                f"{prefix} ({label}): «{fields['zommer_quote']}»."
-            ),
-            zommer_source(
-                fields["zommer_page"],
-                fields["zommer_quote"],
-                chunk_id=f"ontology:{local}:zommer",
-            ),
-        ),
-    ]
+    steps: list[dict] = []
+    if fields.get("textbook_page"):
+        steps.append(
+            make_step(
+                "quote",
+                (
+                    f"Учебник 8 класса, с. {fields['textbook_page']}"
+                    f"{prefix} ({label}): «{fields['textbook_quote']}»."
+                ),
+                textbook_source(
+                    fields["textbook_page"],
+                    fields["textbook_quote"],
+                    chunk_id=f"ontology:{local}:textbook",
+                ),
+            )
+        )
+    if fields.get("zommer_page"):
+        steps.append(
+            make_step(
+                "quote",
+                (
+                    f"Книга Зоммера, с. {fields['zommer_page']}"
+                    f"{prefix} ({label}): «{fields['zommer_quote']}»."
+                ),
+                zommer_source(
+                    fields["zommer_page"],
+                    fields["zommer_quote"],
+                    chunk_id=f"ontology:{local}:zommer",
+                ),
+            )
+        )
+    return steps
 
 
 def _rule_evidence_steps(rule_uri: str, ontology) -> list[dict]:
-    """Return both-book quote steps and the explicit ontology rule step."""
+    """Return available-book quote steps and the explicit ontology rule step."""
     entry = ontology.by_uri.get(rule_uri)
     fields = _entry_source_fields(rule_uri, ontology)
     if entry is None or fields is None:
@@ -464,10 +465,10 @@ def _rule_evidence_steps(rule_uri: str, ontology) -> list[dict]:
             ),
             rule_source(
                 entry.local_name,
-                textbook_page=fields["textbook_page"],
-                textbook_quote=fields["textbook_quote"],
-                zommer_page=fields["zommer_page"],
-                zommer_quote=fields["zommer_quote"],
+                textbook_page=fields.get("textbook_page"),
+                textbook_quote=str(fields.get("textbook_quote", "")),
+                zommer_page=fields.get("zommer_page"),
+                zommer_quote=str(fields.get("zommer_quote", "")),
                 chunk_id=f"ontology:{entry.local_name}",
             ),
         )

@@ -131,29 +131,52 @@ class DerivationContractTests(unittest.TestCase):
             )
         )
 
-    def test_proven_derivation_requires_both_books(self):
-        textbook_only = [
-            derivation.make_step(
-                "quote",
-                "Только учебник.",
-                derivation.textbook_source(133, ATOM_DEFINITION, chunk_id="wiki:atom"),
-            ),
-            derivation.make_step(
-                "conclusion",
-                "Вывод.",
-                derivation.derivation_source([1]),
-                premises=[1],
-            ),
-        ]
-        with self.assertRaises(derivation.DerivationValidationError) as textbook_ctx:
-            derivation.build_derivation("unit_test", textbook_only)
-        self.assertIn("Zommer", str(textbook_ctx.exception))
+    def test_proven_derivation_accepts_either_book_page_evidence(self):
+        textbook_only = derivation.build_derivation(
+            "unit_test",
+            [
+                derivation.make_step(
+                    "quote",
+                    "Только учебник.",
+                    derivation.textbook_source(
+                        133, ATOM_DEFINITION, chunk_id="wiki:atom"
+                    ),
+                ),
+                derivation.make_step(
+                    "conclusion",
+                    "Вывод.",
+                    derivation.derivation_source([1]),
+                    premises=[1],
+                ),
+            ],
+        )
+        self.assertEqual(
+            derivation.validate_derivation(textbook_only), []
+        )
 
-        zommer_only = [
+        zommer_only = derivation.build_derivation(
+            "unit_test",
+            [
+                derivation.make_step(
+                    "quote",
+                    "Только Зоммер.",
+                    derivation.zommer_source(28, "Атомы — частицы."),
+                ),
+                derivation.make_step(
+                    "conclusion",
+                    "Вывод.",
+                    derivation.derivation_source([1]),
+                    premises=[1],
+                ),
+            ],
+        )
+        self.assertEqual(derivation.validate_derivation(zommer_only), [])
+
+        no_book_page = [
             derivation.make_step(
-                "quote",
-                "Только Зоммер.",
-                derivation.zommer_source(28, "Атомы — частицы."),
+                "ontology",
+                "Факт без книжной ссылки.",
+                derivation.ontology_source(ATOM_URI, label="Атом"),
             ),
             derivation.make_step(
                 "conclusion",
@@ -162,34 +185,33 @@ class DerivationContractTests(unittest.TestCase):
                 premises=[1],
             ),
         ]
-        with self.assertRaises(derivation.DerivationValidationError) as zommer_ctx:
-            derivation.build_derivation("unit_test", zommer_only)
-        self.assertIn("textbook", str(zommer_ctx.exception))
+        with self.assertRaises(derivation.DerivationValidationError) as no_book_ctx:
+            derivation.build_derivation("unit_test", no_book_page)
+        self.assertIn("page evidence", str(no_book_ctx.exception))
+        self.assertIn("textbook", str(no_book_ctx.exception))
+        self.assertIn("Zommer", str(no_book_ctx.exception))
 
         both = derivation.build_derivation(
             "unit_test",
             [
-                both_step
-                for both_step in [
-                    derivation.make_step(
-                        "quote",
-                        "Учебник.",
-                        derivation.textbook_source(
-                            133, ATOM_DEFINITION, chunk_id="wiki:atom"
-                        ),
+                derivation.make_step(
+                    "quote",
+                    "Учебник.",
+                    derivation.textbook_source(
+                        133, ATOM_DEFINITION, chunk_id="wiki:atom"
                     ),
-                    derivation.make_step(
-                        "quote",
-                        "Зоммер.",
-                        derivation.zommer_source(28, "Атомы — частицы."),
-                    ),
-                    derivation.make_step(
-                        "conclusion",
-                        "Вывод.",
-                        derivation.derivation_source([1, 2]),
-                        premises=[1, 2],
-                    ),
-                ]
+                ),
+                derivation.make_step(
+                    "quote",
+                    "Зоммер.",
+                    derivation.zommer_source(28, "Атомы — частицы."),
+                ),
+                derivation.make_step(
+                    "conclusion",
+                    "Вывод.",
+                    derivation.derivation_source([1, 2]),
+                    premises=[1, 2],
+                ),
             ],
         )
         self.assertEqual(derivation.validate_derivation(both), [])
@@ -519,6 +541,49 @@ class FastPathRouterTests(unittest.TestCase):
         self.assertIn("+2", calcium["answer"])
         self.assertIn("(Ca2+)", calcium["answer"])
         self.assert_proven(calcium)
+
+    def test_rule_fast_path_accepts_single_book_evidence(self):
+        text = ONTOLOGY_PATH.read_text(encoding="utf-8")
+        start = text.index(":RuleElectronegativityBondType rdf:type")
+        end = text.index("\n\n", start)
+        block = text[start:end]
+        lines = [
+            line
+            for line in block.splitlines()
+            if ":zommerPage" not in line and ":zommerQuote" not in line
+        ]
+        self.assertLess(len(lines), len(block.splitlines()))
+        modified = text[:start] + "\n".join(lines) + text[end:]
+        with tempfile.TemporaryDirectory() as temp_dir:
+            ontology_path = Path(temp_dir) / "химия2.ttl"
+            ontology_path.write_text(modified, encoding="utf-8")
+            ontology_module.clear_cache()
+            self.assertEqual(
+                ontology_module.validate_ontology_file(ontology_path), []
+            )
+            result = fast_path.try_fast_answer(
+                "Какой тип химической связи в NaCl?",
+                ontology_path=ontology_path,
+                wiki_path=WIKI_PATH,
+            )
+            derivation_obj = self.assert_proven(result)
+            sources = [step["source"] for step in derivation_obj["steps"]]
+            self.assertTrue(
+                any(
+                    source.get("type") == "textbook"
+                    and source.get("page") == 158
+                    for source in sources
+                )
+            )
+            self.assertFalse(
+                any(source.get("type") == "zommer" for source in sources)
+            )
+            rule_source = next(
+                source for source in sources if source.get("type") == "rule"
+            )
+            self.assertEqual(rule_source["textbook_page"], 158)
+            self.assertNotIn("zommer_page", rule_source)
+            self.assertEqual(result["zommer_pages"], [])
 
 
 class FastPathWebTests(unittest.TestCase):

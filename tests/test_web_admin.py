@@ -494,7 +494,7 @@ class OntologyAdminTests(unittest.TestCase):
         self.assertTrue(details["zommer_quote"])
         self.assertFalse(details["is_rule"])
 
-    def test_inference_rules_reference_both_books(self):
+    def test_inference_rules_reference_books(self):
         ontology_module.clear_cache()
         index = ontology_module.load_ontology(self.ttl_path)
         metadata = ontology_module.ontology_metadata(self.ttl_path)
@@ -504,6 +504,10 @@ class OntologyAdminTests(unittest.TestCase):
         for rule in index.rules:
             entry = index.by_uri[rule.uri]
             self.assertTrue(entry.is_rule)
+            self.assertTrue(
+                (entry.textbook_page and entry.textbook_quote)
+                or (entry.zommer_page and entry.zommer_quote)
+            )
             self.assertTrue(entry.textbook_page and entry.textbook_quote)
             self.assertTrue(entry.zommer_page and entry.zommer_quote)
             self.assertTrue(rule.rule_premise)
@@ -514,6 +518,57 @@ class OntologyAdminTests(unittest.TestCase):
             self.assertEqual(details["zommer_page"], entry.zommer_page)
             self.assertTrue(details["rule_uses_property"])
             self.assertTrue(details["rule_yields_class"])
+
+    def test_inference_rule_accepts_single_book_evidence(self):
+        text = self.original_text
+        start = text.index(":RuleOxidationStateSum rdf:type")
+        end = text.index("\n\n", start)
+        block = text[start:end]
+
+        def without_annotations(*markers: str) -> str:
+            lines = [
+                line
+                for line in block.splitlines()
+                if not any(marker in line for marker in markers)
+            ]
+            self.assertLess(len(lines), len(block.splitlines()))
+            lines[-1] = re.sub(r";\s*$", " .", lines[-1])
+            return text[:start] + "\n".join(lines) + text[end:]
+
+        self.ttl_path.write_text(
+            without_annotations(":textbookPage", ":textbookQuote"),
+            encoding="utf-8",
+        )
+        ontology_module.clear_cache()
+        self.assertEqual(
+            ontology_module.validate_ontology_file(self.ttl_path), []
+        )
+        details = ontology_module.entry_details(
+            "http://example.org/chemistry#RuleOxidationStateSum",
+            self.ttl_path,
+        )
+        self.assertEqual(details["zommer_page"], 60)
+        self.assertTrue(details["zommer_quote"])
+        self.assertIsNone(details["textbook_page"])
+        self.assertEqual(details["textbook_quote"], "")
+
+        self.ttl_path.write_text(
+            without_annotations(
+                ":textbookPage",
+                ":textbookQuote",
+                ":zommerPage",
+                ":zommerQuote",
+            ),
+            encoding="utf-8",
+        )
+        ontology_module.clear_cache()
+        problems = ontology_module.validate_ontology_file(self.ttl_path)
+        self.assertTrue(
+            any(
+                "no textbook or Zommer page/quote evidence" in problem
+                for problem in problems
+            )
+        )
 
 
 class AuthTests(unittest.TestCase):

@@ -469,13 +469,24 @@ def validate_ontology_file(path: str | Path | None = None) -> list[str]:
             problems.append(f"Inference rule {local} has no rulePremise.")
         if not _text_value(graph, subject, CHEM.ruleConclusion):
             problems.append(f"Inference rule {local} has no ruleConclusion.")
+        book_evidence = 0
         for book in ("zommer", "textbook"):
             page = _page_value(graph, subject, CHEM[f"{book}Page"])
             quote = _text_value(graph, subject, CHEM[f"{book}Quote"])
-            if page is None:
-                problems.append(f"Inference rule {local} has no valid {book}Page.")
-            if not quote:
-                problems.append(f"Inference rule {local} has no {book}Quote.")
+            if page is not None and not quote:
+                problems.append(
+                    f"Inference rule {local} has {book}Page but no {book}Quote."
+                )
+            elif page is None and quote:
+                problems.append(
+                    f"Inference rule {local} has {book}Quote but no valid {book}Page."
+                )
+            elif page is not None and quote:
+                book_evidence += 1
+        if book_evidence == 0:
+            problems.append(
+                f"Inference rule {local} has no textbook or Zommer page/quote evidence."
+            )
         if not next(iter(graph.objects(subject, CHEM.ruleUsesProperty)), None):
             problems.append(f"Inference rule {local} has no ruleUsesProperty.")
         if not next(iter(graph.objects(subject, CHEM.ruleYieldsClass)), None):
