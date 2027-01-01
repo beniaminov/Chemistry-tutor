@@ -461,12 +461,236 @@ class FastPathRouterTests(unittest.TestCase):
     def test_unknown_ambiguous_and_unsupported_questions_fall_back(self):
         for question in (
             "Что такое абракадабра?",
-            "К какому классу относится SO3?",
             "Какова валентность кислорода в H2SO4?",
             "Опишите строение атома.",
         ):
             with self.subTest(question=question):
                 self.assertIsNone(fast_path.try_fast_answer(question))
+
+    def test_formula_classification_fast_path(self):
+        cases = (
+            ("SO3", "Кислотный оксид", "RuleOxideFormulaClassification"),
+            ("CaO", "Основной оксид", "RuleOxideFormulaClassification"),
+            ("Al2O3", "Амфотерный оксид", "RuleOxideFormulaClassification"),
+            ("CO", "Несолеобразующий оксид", "RuleOxideFormulaClassification"),
+            ("H2SO4", "Кислота", "RuleAcidFormulaClassification"),
+            ("NaOH", "Основание", "RuleBaseFormulaClassification"),
+            ("Na2SO4", "Соль", "RuleSaltFormulaClassification"),
+        )
+        for formula, expected_class, rule_id in cases:
+            with self.subTest(formula=formula):
+                result = fast_path.try_fast_answer(
+                    f"К какому классу относится {formula}?"
+                )
+                self.assertIsNotNone(result)
+                self.assertIn(expected_class, result["answer"])
+                self.assertEqual(
+                    result["derivation"]["engine"],
+                    "formula_classification_fast_path",
+                )
+                derivation_obj = self.assert_proven(result)
+                rule_steps = [
+                    step for step in derivation_obj["steps"]
+                    if step["source"].get("type") == "rule"
+                ]
+                self.assertEqual(len(rule_steps), 1)
+                self.assertEqual(
+                    rule_steps[0]["source"]["rule_id"], rule_id
+                )
+                self.assertTrue(
+                    any(
+                        uri.endswith("#" + rule_id)
+                        for uri in result["ontology_uris"]
+                    )
+                )
+                self.assertTrue(
+                    any(
+                        step["source"].get("predicate") == "rdfs:subClassOf"
+                        for step in derivation_obj["steps"]
+                    )
+                )
+        acid = fast_path.try_fast_answer(
+            "К какому классу относится H2SO4?"
+        )
+        self.assertIn("кислородсодержащая кислота", acid["answer"])
+        self.assertIn(H2SO4_URI, acid["ontology_uris"])
+        self.assertTrue(
+            any(source.get("type") == "textbook" for source in (
+                step["source"] for step in acid["derivation"]["steps"]
+            ))
+        )
+        self.assertTrue(
+            any(source.get("type") == "zommer" for source in (
+                step["source"] for step in acid["derivation"]["steps"]
+            ))
+        )
+        hcl = fast_path.try_fast_answer("К какому классу относится HCl?")
+        self.assertIn("Кислота", hcl["answer"])
+        self.assertIn("бескислородная кислота", hcl["answer"])
+        self.assert_proven(hcl)
+
+        yes = fast_path.try_fast_answer(
+            "Является ли SO3 кислотным оксидом?"
+        )
+        self.assertIsNotNone(yes)
+        self.assertTrue(yes["answer"].startswith("Да,"))
+        self.assert_proven(yes)
+        negative = fast_path.try_fast_answer(
+            "Является ли CO2 основным оксидом?"
+        )
+        self.assertIsNone(negative)
+
+    def test_reaction_prediction_fast_path(self):
+        cases = (
+            (
+                "Какая реакция происходит между SO3 и H2O?",
+                "SO3 + H2O = H2SO4",
+                "RuleOxideWaterReaction",
+                [91],
+            ),
+            (
+                "Напишите уравнение реакции CaO с H2O",
+                "CaO + H2O = Ca(OH)2",
+                "RuleOxideWaterReaction",
+                [91],
+            ),
+            (
+                "Напишите уравнение реакции между H2SO4 и NaOH",
+                "H2SO4 + 2NaOH = Na2SO4 + 2H2O",
+                "RuleNeutralizationReaction",
+                [106],
+            ),
+            (
+                "Напишите уравнение реакции CO2 с Ca(OH)2",
+                "CO2 + Ca(OH)2 = CaCO3 + H2O",
+                "RuleAcidBasicOxideReaction",
+                [107],
+            ),
+            (
+                "Напишите уравнение реакции CuO с H2SO4",
+                "CuO + H2SO4 = CuSO4 + H2O",
+                "RuleAcidBasicOxideReaction",
+                [107],
+            ),
+            (
+                "Напишите уравнение реакции CuSO4 с KOH",
+                "CuSO4 + 2KOH = Cu(OH)2 + K2SO4",
+                "RuleSaltAlkaliReaction",
+                [107],
+            ),
+        )
+        for question, equation, rule_id, pages in cases:
+            with self.subTest(question=question):
+                result = fast_path.try_fast_answer(question)
+                self.assertIsNotNone(result)
+                self.assertIn(equation, result["answer"])
+                self.assertEqual(result["pages"], pages)
+                self.assertEqual(
+                    result["derivation"]["engine"],
+                    "reaction_prediction_fast_path",
+                )
+                derivation_obj = self.assert_proven(result)
+                rule_steps = [
+                    step for step in derivation_obj["steps"]
+                    if step["source"].get("type") == "rule"
+                ]
+                self.assertEqual(
+                    [step["source"]["rule_id"] for step in rule_steps],
+                    [rule_id],
+                )
+                self.assertTrue(
+                    any(
+                        step["kind"] == "computation"
+                        for step in derivation_obj["steps"]
+                    )
+                )
+
+    def test_calculation_and_stoichiometry_fast_path(self):
+        molar = fast_path.try_fast_answer(
+            "Чему равна молярная масса H2SO4?"
+        )
+        self.assertIsNotNone(molar)
+        self.assertIn("98 г/моль", molar["answer"])
+        self.assertEqual(molar["pages"], [82])
+        self.assertEqual(
+            molar["derivation"]["engine"], "calculation_fast_path"
+        )
+        self.assert_proven(molar)
+
+        named = fast_path.try_fast_answer(
+            "Какова молярная масса серной кислоты?"
+        )
+        self.assertIsNotNone(named)
+        self.assertIn("98 г/моль", named["answer"])
+        self.assert_proven(named)
+
+        mass = fast_path.try_fast_answer("Какова масса 2 моль H2SO4?")
+        self.assertIsNotNone(mass)
+        self.assertIn("196 г", mass["answer"])
+        self.assert_proven(mass)
+
+        amount = fast_path.try_fast_answer(
+            "Какое количество вещества содержится в 98 г H2SO4?"
+        )
+        self.assertIsNotNone(amount)
+        self.assertIn("1 моль", amount["answer"])
+        self.assert_proven(amount)
+
+        volume = fast_path.try_fast_answer(
+            "Какой объём занимают 2 моль CO2 при нормальных условиях?"
+        )
+        self.assertIsNotNone(volume)
+        self.assertIn("44,8 л", volume["answer"])
+        self.assertEqual(volume["pages"], [84])
+        self.assert_proven(volume)
+
+        gas_amount = fast_path.try_fast_answer(
+            "Какое количество вещества содержится в 11,2 л CO2 (н. у.)?"
+        )
+        self.assertIsNotNone(gas_amount)
+        self.assertIn("0,5 моль", gas_amount["answer"])
+        self.assert_proven(gas_amount)
+
+        stoichiometry_cases = (
+            (
+                "Какая масса Na2SO4 образуется при взаимодействии "
+                "8 г NaOH с H2SO4?",
+                "масса Na2SO4 равна 14,2 г",
+                [82, 84, 106],
+            ),
+            (
+                "Какая масса H2SO4 потребуется для реакции с 4 г NaOH?",
+                "масса H2SO4 равна 4,9 г",
+                [82, 84, 106],
+            ),
+            (
+                "Какая масса CaCO3 образуется при пропускании "
+                "11,2 л CO2 через раствор Ca(OH)2?",
+                "масса CaCO3 равна 50 г",
+                [82, 84, 107],
+            ),
+        )
+        for question, expected, pages in stoichiometry_cases:
+            with self.subTest(question=question):
+                result = fast_path.try_fast_answer(question)
+                self.assertIsNotNone(result)
+                self.assertIn(expected, result["answer"])
+                self.assertEqual(result["pages"], pages)
+                derivation_obj = self.assert_proven(result)
+                self.assertEqual(
+                    result["derivation"]["engine"], "calculation_fast_path"
+                )
+                rule_ids = {
+                    step["source"].get("rule_id")
+                    for step in derivation_obj["steps"]
+                    if step["source"].get("type") == "rule"
+                }
+                self.assertIn(
+                    "RuleMolarMassAndAmountRelations", rule_ids
+                )
+                self.assertIn(
+                    "RuleGasVolumeAndReactionStoichiometry", rule_ids
+                )
 
 
     def test_rule_fast_paths_for_bond_type_and_oxidation_state(self):

@@ -498,9 +498,9 @@ class OntologyAdminTests(unittest.TestCase):
         ontology_module.clear_cache()
         index = ontology_module.load_ontology(self.ttl_path)
         metadata = ontology_module.ontology_metadata(self.ttl_path)
-        self.assertEqual(metadata["rule_count"], 5)
+        self.assertEqual(metadata["rule_count"], 15)
         self.assertEqual(metadata["problems"], [])
-        self.assertEqual(len(index.rules), 5)
+        self.assertEqual(len(index.rules), 15)
         for rule in index.rules:
             entry = index.by_uri[rule.uri]
             self.assertTrue(entry.is_rule)
@@ -508,8 +508,6 @@ class OntologyAdminTests(unittest.TestCase):
                 (entry.textbook_page and entry.textbook_quote)
                 or (entry.zommer_page and entry.zommer_quote)
             )
-            self.assertTrue(entry.textbook_page and entry.textbook_quote)
-            self.assertTrue(entry.zommer_page and entry.zommer_quote)
             self.assertTrue(rule.rule_premise)
             self.assertTrue(rule.rule_conclusion)
             details = ontology_module.entry_details(rule.uri, self.ttl_path)

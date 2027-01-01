@@ -18,6 +18,7 @@ from __future__ import annotations
 import re
 from collections import deque
 from decimal import Decimal
+from math import gcd
 from typing import Any, Callable
 
 from rdflib import OWL, RDF, RDFS, URIRef
@@ -2044,6 +2045,1807 @@ def _fast_ion_charge(
     )
 
 
+_FORMULA_EXTRACT_RE = re.compile(
+    r"(?<![A-Za-z0-9_])((?:[A-Z][a-z]?\d*)+(?:\([^()]+\)\d*)+"
+    r"|(?:[A-Z][a-z]?\d*){2,}|[A-Z][a-z]?\d+)(?![A-Za-z0-9_])"
+)
+
+_COMMON_NAME_PATTERNS: tuple[tuple[str, str], ...] = (
+    (r"\bсерн(?:ая|ой|ую|ое|ые|ых)\s+кислот\w*\b", "H2SO4"),
+    (r"\bсернист\w*\s+кислот\w*\b", "H2SO3"),
+    (r"\bсероводородн\w*\s+кислот\w*\b", "H2S"),
+    (r"\bсолян\w*\s+кислот\w*\b", "HCl"),
+    (r"\bазотн(?:ая|ой|ую|ое|ые|ых)\s+кислот\w*\b", "HNO3"),
+    (r"\bазотист\w*\s+кислот\w*\b", "HNO2"),
+    (r"\bугольн\w*\s+кислот\w*\b", "H2CO3"),
+    (r"\bфосфорн\w*\s+кислот\w*\b", "H3PO4"),
+    (r"\bкремниев\w*\s+кислот\w*\b", "H2SiO3"),
+    (r"\bплавиков\w*\s+кислот\w*\b", "HF"),
+    (r"\bедк\w*\s+натр\w*\b", "NaOH"),
+    (r"\bгидроксид\w*\s+натри\w*\b", "NaOH"),
+    (r"\bедк\w*\s+кали\w*\b", "KOH"),
+    (r"\bгидроксид\w*\s+кали\w*\b", "KOH"),
+    (r"\bгидроксид\w*\s+лити\w*\b", "LiOH"),
+    (r"\bгидроксид\w*\s+кальци\w*\b", "Ca(OH)2"),
+    (r"\bгашен\w*\s+извест\w*\b", "Ca(OH)2"),
+    (r"\bгидроксид\w*\s+мед\w*\b", "Cu(OH)2"),
+    (r"\bоксид\w*\s+серы\s*(?:\(\s*vi\s*\)|\bvi\b)", "SO3"),
+    (r"\bвысш\w*\s+оксид\w*\s+серы\b", "SO3"),
+    (r"\bоксид\w*\s+серы\s*(?:\(\s*iv\s*\)|\biv\b)", "SO2"),
+    (r"\bоксид\w*\s+углерод\w*\s*(?:\(\s*iv\s*\)|\biv\b)", "CO2"),
+    (r"\bдиоксид\w*\s+углерод\w*\b", "CO2"),
+    (r"\bуглекисл\w*\s+газ\w*\b", "CO2"),
+    (r"\bугарн\w*\s+газ\w*\b", "CO"),
+    (r"\bоксид\w*\s+углерод\w*\s*(?:\(\s*ii\s*\)|\bii\b)", "CO"),
+    (r"\bоксид\w*\s+кальци\w*\b", "CaO"),
+    (r"\bнегашен\w*\s+извест\w*\b", "CaO"),
+    (r"\bоксид\w*\s+натри\w*\b", "Na2O"),
+    (r"\bоксид\w*\s+кали\w*\b", "K2O"),
+    (r"\bоксид\w*\s+мед\w*\s*(?:\(\s*ii\s*\)|\bii\b)", "CuO"),
+    (r"\bоксид\w*\s+мед\w*\b", "CuO"),
+    (r"\bоксид\w*\s+алюмини\w*\b", "Al2O3"),
+    (r"\bоксид\w*\s+цинк\w*\b", "ZnO"),
+    (r"\bоксид\w*\s+желез\w*\s*(?:\(\s*iii\s*\)|\biii\b)", "Fe2O3"),
+    (r"\bоксид\w*\s+желез\w*\s*(?:\(\s*ii\s*\)|\bii\b)", "FeO"),
+    (r"\bоксид\w*\s+фосфор\w*\s*(?:\(\s*v\s*\)|\bv\b)", "P2O5"),
+    (r"\bсульфат\w*\s+мед\w*\b", "CuSO4"),
+    (r"\bкарбонат\w*\s+кальци\w*\b", "CaCO3"),
+    (r"\bхлорид\w*\s+натри\w*\b", "NaCl"),
+    (r"\bповаренн\w*\s+соль\w*\b", "NaCl"),
+    (r"\bсульфат\w*\s+натри\w*\b", "Na2SO4"),
+    (r"\bвод(?:а|ы|е|у|ой|ою)\b", "H2O"),
+)
+
+_FORMULA_KIND_LABELS = {
+    "acidic_oxide": "кислотный оксид",
+    "basic_oxide": "основной оксид",
+    "amphoteric_oxide": "амфотерный оксид",
+    "non_salt_oxide": "несолеобразующий оксид",
+    "acid": "кислота",
+    "base": "основание",
+    "salt": "соль",
+}
+_FORMULA_CLASS_LOCALS = {
+    "acidic_oxide": "AcidicOxide",
+    "basic_oxide": "BasicOxide",
+    "amphoteric_oxide": "AmphotericOxide",
+    "non_salt_oxide": "NonSaltFormingOxide",
+    "acid": "Acid",
+    "base": "Base",
+    "salt": "Salt",
+}
+_FORMULA_RULE_LOCALS = {
+    "acidic_oxide": "RuleOxideFormulaClassification",
+    "basic_oxide": "RuleOxideFormulaClassification",
+    "amphoteric_oxide": "RuleOxideFormulaClassification",
+    "non_salt_oxide": "RuleOxideFormulaClassification",
+    "acid": "RuleAcidFormulaClassification",
+    "base": "RuleBaseFormulaClassification",
+    "salt": "RuleSaltFormulaClassification",
+}
+
+_OXIDE_ACIDS = {
+    "SO3": "H2SO4",
+    "SO2": "H2SO3",
+    "CO2": "H2CO3",
+    "P2O5": "H3PO4",
+    "N2O5": "HNO3",
+    "N2O3": "HNO2",
+    "Cl2O7": "HClO4",
+    "P2O3": "H3PO3",
+    "CrO3": "H2CrO4",
+    "Mn2O7": "HMnO4",
+}
+_OXIDE_RESIDUES = {
+    "SO3": ("SO4", 2),
+    "SO2": ("SO3", 2),
+    "CO2": ("CO3", 2),
+    "P2O5": ("PO4", 3),
+    "N2O5": ("NO3", 1),
+    "N2O3": ("NO2", 1),
+    "SiO2": ("SiO3", 2),
+    "Cl2O7": ("ClO4", 1),
+    "CrO3": ("CrO4", 2),
+    "Mn2O7": ("MnO4", 1),
+    "P2O3": ("PO3", 3),
+}
+_ACID_RESIDUE_CHARGES = {
+    "Cl": 1,
+    "Br": 1,
+    "I": 1,
+    "F": 1,
+    "NO3": 1,
+    "NO2": 1,
+    "ClO4": 1,
+    "MnO4": 1,
+    "HCO3": 1,
+    "HSO4": 1,
+    "SO4": 2,
+    "SO3": 2,
+    "CO3": 2,
+    "SiO3": 2,
+    "S": 2,
+    "CrO4": 2,
+    "Cr2O7": 2,
+    "PO4": 3,
+    "PO3": 3,
+    "AsO4": 3,
+    "N": 3,
+    "P": 3,
+}
+_GAS_FORMULAS = {
+    "H2",
+    "O2",
+    "N2",
+    "Cl2",
+    "F2",
+    "O3",
+    "CO2",
+    "CO",
+    "SO2",
+    "SO3",
+    "NO",
+    "NO2",
+    "N2O",
+    "N2O3",
+    "N2O5",
+    "H2S",
+    "HCl",
+    "HF",
+    "HBr",
+    "HI",
+    "NH3",
+    "CH4",
+    "C2H4",
+    "C2H2",
+    "Cl2O7",
+}
+_ACTIVE_BASIC_OXIDE_METALS = {"Li", "Na", "K", "Ca"}
+_ALKALI_METALS = {"Li", "Na", "K", "Ca"}
+_SALT_ALKALI_METALS = {"Li", "Na", "K"}
+_INSOLUBLE_HYDROXIDE_METALS = {
+    "Mg",
+    "Al",
+    "Zn",
+    "Fe",
+    "Cu",
+    "Mn",
+    "Pb",
+    "Cr",
+    "Be",
+    "Ag",
+}
+
+_MOLAR_MASS_RE = re.compile(
+    r"(?:молярн\w*\s+масс|молекулярн\w*\s+масс|"
+    r"относительн\w*\s+молекулярн\w*\s+масс)"
+)
+_QUANTITY_RE = re.compile(
+    r"(?<![A-Za-zА-Яа-я0-9.,])"
+    r"(?P<value>\d+(?:[.,]\d+)?)\s*"
+    r"(?P<unit>кг|грамм(?:а|ов)?|гр|г|молей|моля|моль|литров|литра|литр|л)"
+    r"(?![A-Za-zА-Яа-я])",
+    re.IGNORECASE,
+)
+_WANTS_MASS_RE = re.compile(
+    r"(?:\bкаков\w*\s+масс|\bкакая\s+масс|\bнайд\w*\s+масс|"
+    r"\bкакую\s+масс|\bчему\s+рав\w*\s+масс|"
+    r"\bрассчита\w*\s+масс|\bопредели\w*\s+масс|"
+    r"\bсколько\s+(?:грамм\w*|г)\b)",
+    re.IGNORECASE,
+)
+_WANTS_AMOUNT_RE = re.compile(
+    r"(?:\bкаков\w*\s+количеств|\bкакое\s+количеств\w*\s+веществ|"
+    r"\bколичеств\w*\s+вещества\b|\bсколько\s+моль\b|"
+    r"\bсколько\s+вещества\b|\bнайд\w*\s+количеств|"
+    r"\bрассчита\w*\s+количеств|\bопредели\w*\s+количеств|"
+    r"\bчему\s+рав\w*\s+количеств)",
+    re.IGNORECASE,
+)
+_WANTS_VOLUME_RE = re.compile(
+    r"(?:\bкакой\s+объем|\bкакую\s+объем|\bкаков\s+объем|"
+    r"\bчему\s+рав\w*\s+объем|\bнайд\w*\s+объем|"
+    r"\bрассчита\w*\s+объем|\bопредели\w*\s+объем|"
+    r"\bсколько\s+литр\w*)",
+    re.IGNORECASE,
+)
+_FORMATION_RE = re.compile(
+    r"(?:образу\w*|получ\w*|выделя\w*|выход\w*)", re.IGNORECASE
+)
+_CONSUMPTION_RE = re.compile(
+    r"(?:потребу\w*|необходим\w*|вступит\w*|израсходу\w*|"
+    r"\bнужно\b|\bнужен\b|\bнужна\b)",
+    re.IGNORECASE,
+)
+_TARGET_CLASS_PATTERNS: tuple[tuple[str, str], ...] = (
+    (r"кислотн\w*\s+оксид", "AcidicOxide"),
+    (r"основн\w*\s+оксид", "BasicOxide"),
+    (r"амфотерн\w*\s+оксид", "AmphotericOxide"),
+    (r"несолеобразующ\w*\s+оксид", "NonSaltFormingOxide"),
+    (r"кислот", "Acid"),
+    (r"(?:основани|щелоч)", "Base"),
+    (r"сол(?:ь|и|ей|ью|ями|ях)", "Salt"),
+    (r"оксид", "Oxide"),
+)
+
+
+def _decimal_value(value) -> Decimal:
+    return Decimal(str(value))
+
+
+def _fmt_number(value) -> str:
+    number = Decimal(value)
+    if number == number.to_integral_value():
+        text = str(number.quantize(Decimal(1)))
+    else:
+        text = format(number.normalize(), "f").rstrip("0").rstrip(".")
+    return text.replace(".", ",")
+
+
+def _extract_formula_spans(question: str) -> list[tuple[int, int, str, dict[str, int]]]:
+    text = normalize_yo(question)
+    spans: list[tuple[int, int, str, dict[str, int]]] = []
+    for match in _FORMULA_EXTRACT_RE.finditer(text):
+        token = match.group(1)
+        if token in _ROMAN_VALUES:
+            continue
+        try:
+            counts = chemistry.parse_formula(token)
+        except chemistry.ChemicalReasoningError:
+            continue
+        if len(counts) == 1 and not re.search(r"\d", token):
+            continue
+        spans.append((match.start(1), match.end(1), token, counts))
+    for pattern, formula in _COMMON_NAME_PATTERNS:
+        open_spans = list(spans)
+        for match in re.finditer(pattern, text, re.IGNORECASE):
+            if any(
+                not (match.end() <= start or match.start() >= end)
+                for start, end, _, _ in open_spans
+            ):
+                continue
+            try:
+                counts = chemistry.parse_formula(formula)
+            except chemistry.ChemicalReasoningError:
+                continue
+            spans.append((match.start(), match.end(), formula, counts))
+    spans.sort(key=lambda item: (item[0], -(item[1] - item[0])))
+    deduped: list[tuple[int, int, str, dict[str, int]]] = []
+    seen_spans: set[tuple[int, int, str]] = set()
+    for item in spans:
+        key = (item[0], item[1], item[2])
+        if key in seen_spans:
+            continue
+        seen_spans.add(key)
+        deduped.append(item)
+    return deduped
+
+
+def _extract_formulas(question: str) -> list[tuple[str, dict[str, int]]]:
+    result: list[tuple[str, dict[str, int]]] = []
+    seen: set[str] = set()
+    for _, _, formula, counts in _extract_formula_spans(question):
+        if formula in seen:
+            continue
+        seen.add(formula)
+        result.append((formula, counts))
+    return result
+
+
+def _element_kind(symbol: str, graph) -> str | None:
+    types = {_local_name(item) for item in _types_of(graph, str(CHEM[symbol]))}
+    if "Metal" in types:
+        return "metal"
+    if "Metalloid" in types:
+        return "metalloid"
+    if "Nonmetal" in types:
+        return "nonmetal"
+    return None
+
+
+def _element_type_steps(counts: dict[str, int], graph, ontology) -> list[dict] | None:
+    steps: list[dict] = []
+    for symbol in sorted(counts):
+        kind = _element_kind(symbol, graph)
+        if kind is None:
+            return None
+        class_local = {
+            "metal": "Metal",
+            "metalloid": "Metalloid",
+            "nonmetal": "Nonmetal",
+        }[kind]
+        class_uri = str(CHEM[class_local])
+        uri = str(CHEM[symbol])
+        label = _element_label(symbol, graph, ontology)
+        steps.append(
+            make_step(
+                "ontology",
+                (
+                    f"В онтологии {label} ({symbol}) имеет тип "
+                    f"«{_label_for(class_uri, graph, ontology)}»."
+                ),
+                ontology_source(
+                    uri,
+                    label=label,
+                    object_uri=class_uri,
+                    predicate="rdf:type",
+                ),
+            )
+        )
+    return steps
+
+
+def _atomic_mass(symbol: str, graph) -> Decimal | None:
+    values = set()
+    for value in graph.objects(URIRef(str(CHEM[symbol])), CHEM.relativeAtomicMass):
+        try:
+            values.add(_decimal_value(value))
+        except Exception:  # noqa: BLE001
+            return None
+    if len(values) != 1:
+        return None
+    return values.pop()
+
+
+def _mass_facts_steps(
+    counts_list: list[dict[str, int]], graph, ontology
+) -> tuple[list[dict], dict[str, Decimal]] | None:
+    symbols: set[str] = set()
+    for counts in counts_list:
+        symbols.update(counts)
+    steps: list[dict] = []
+    masses: dict[str, Decimal] = {}
+    for symbol in sorted(symbols):
+        if _element_kind(symbol, graph) is None:
+            return None
+        mass = _atomic_mass(symbol, graph)
+        if mass is None:
+            return None
+        masses[symbol] = mass
+        uri = str(CHEM[symbol])
+        label = _element_label(symbol, graph, ontology)
+        value_text = _fmt_number(mass)
+        steps.append(
+            make_step(
+                "ontology",
+                (
+                    f"Относительная атомная масса {label} ({symbol}) "
+                    f"равна {value_text}."
+                ),
+                ontology_source(
+                    uri,
+                    label=label,
+                    predicate="relativeAtomicMass",
+                    value=value_text,
+                ),
+            )
+        )
+    return steps, masses
+
+
+def _molar_mass(
+    formula: str, counts: dict[str, int], masses: dict[str, Decimal]
+) -> tuple[Decimal, str]:
+    total = Decimal(0)
+    terms: list[str] = []
+    for symbol, count in counts.items():
+        mass = masses[symbol]
+        total += mass * count
+        if count == 1:
+            terms.append(_fmt_number(mass))
+        else:
+            terms.append(f"{count}·{_fmt_number(mass)}")
+    expression = " + ".join(terms)
+    statement = (
+        f"M({formula}) = {expression} = {_fmt_number(total)} г/моль."
+    )
+    return total, statement
+
+
+def _formula_display(formula: str, graph, ontology) -> str:
+    uri = str(CHEM[formula])
+    entry = ontology.by_uri.get(uri)
+    if entry is not None and entry.labels:
+        return f"{entry.labels[0]} ({formula})"
+    label = next(iter(graph.objects(URIRef(uri), RDFS.label)), None)
+    if label is not None and str(label).strip():
+        return f"{str(label).strip()} ({formula})"
+    return formula
+
+
+def _rule_quotes(rule_local: str, ontology) -> list[dict]:
+    fields = _entry_source_fields(_rule_uri(rule_local), ontology)
+    if not fields:
+        return []
+    quotes: list[dict] = []
+    if fields.get("textbook_page"):
+        quotes.append(
+            {
+                "text": str(fields["textbook_quote"]),
+                "page": fields["textbook_page"],
+                "chunk_id": f"ontology:{rule_local}:textbook",
+            }
+        )
+    if fields.get("zommer_page"):
+        quotes.append(
+            {
+                "text": str(fields["zommer_quote"]),
+                "page": fields["zommer_page"],
+                "chunk_id": f"ontology:{rule_local}:zommer",
+                "source_type": "zommer",
+            }
+        )
+    return quotes
+
+
+def _merge_quotes(*groups: list[dict]) -> list[dict]:
+    result: list[dict] = []
+    seen: set[tuple] = set()
+    for group in groups:
+        for item in group:
+            key = (
+                item.get("source_type", "textbook"),
+                item.get("page"),
+                item.get("text"),
+            )
+            if key in seen:
+                continue
+            seen.add(key)
+            result.append(item)
+    return result
+
+
+def _append_rule_evidence_steps(
+    steps: list[dict], rule_locals: list[str], ontology
+) -> list[dict] | None:
+    quotes: list[dict] = []
+    for rule_local in rule_locals:
+        rule_steps = _rule_and_citation_steps(rule_local, ontology)
+        if not rule_steps:
+            return None
+        steps.extend(rule_steps)
+        quotes.extend(_rule_quotes(rule_local, ontology))
+    return quotes
+
+
+def _acid_parts(formula: str, counts: dict[str, int], graph) -> dict | None:
+    if formula in {"H2O", "H2O2"}:
+        return None
+    match = re.fullmatch(r"H(\d*)(.+)", formula)
+    if not match:
+        return None
+    hydrogen_count = int(match.group(1)) if match.group(1) else 1
+    residue = match.group(2)
+    try:
+        residue_counts = chemistry.parse_formula(residue)
+    except chemistry.ChemicalReasoningError:
+        return None
+    if "H" in residue_counts:
+        return None
+    if counts.get("H") != hydrogen_count:
+        return None
+    combined = dict(residue_counts)
+    combined["H"] = combined.get("H", 0) + hydrogen_count
+    if combined != counts:
+        return None
+    for symbol in residue_counts:
+        kind = _element_kind(symbol, graph)
+        if kind not in {"nonmetal", "metalloid"}:
+            return None
+    known_charge = _ACID_RESIDUE_CHARGES.get(residue)
+    if known_charge is not None and known_charge != hydrogen_count:
+        return None
+    return {
+        "residue": residue,
+        "charge": hydrogen_count,
+        "hydrogen_count": hydrogen_count,
+        "oxygen_containing": "O" in residue_counts,
+    }
+
+
+def _base_parts(formula: str, counts: dict[str, int], graph) -> dict | None:
+    metal = ""
+    oh_count = 0
+    match = re.fullmatch(r"([A-Z][a-z]?)(\d*)\(OH\)(\d*)", formula)
+    if match:
+        metal = match.group(1)
+        metal_count = int(match.group(2)) if match.group(2) else 1
+        oh_count = int(match.group(3)) if match.group(3) else 1
+        if metal_count != 1:
+            return None
+    else:
+        match = re.fullmatch(r"([A-Z][a-z]?)OH", formula)
+        if not match:
+            return None
+        metal = match.group(1)
+        oh_count = 1
+    if _element_kind(metal, graph) != "metal":
+        return None
+    if counts != {metal: 1, "O": oh_count, "H": oh_count}:
+        return None
+    return {
+        "metal": metal,
+        "oh_count": oh_count,
+        "valence": oh_count,
+        "soluble": metal in {"Li", "Na", "K"},
+    }
+
+
+def _residue_match(
+    residue_counts: dict[str, int],
+) -> tuple[str, int, int] | None:
+    matches: list[tuple[str, int, int]] = []
+    for residue, charge in _ACID_RESIDUE_CHARGES.items():
+        try:
+            reference = chemistry.parse_formula(residue)
+        except chemistry.ChemicalReasoningError:
+            continue
+        if set(reference) != set(residue_counts):
+            continue
+        ratios = set()
+        valid = True
+        for symbol, count in reference.items():
+            if residue_counts[symbol] % count != 0:
+                valid = False
+                break
+            ratios.add(residue_counts[symbol] // count)
+        if not valid or len(ratios) != 1:
+            continue
+        multiplier = ratios.pop()
+        if multiplier < 1:
+            continue
+        matches.append((residue, charge, multiplier))
+    if len(matches) != 1:
+        return None
+    return matches[0]
+
+
+def _salt_parts(formula: str, counts: dict[str, int], graph) -> dict | None:
+    if formula.startswith("(NH4)") or formula.startswith("NH4"):
+        if formula.startswith("(NH4)"):
+            match = re.fullmatch(r"\(NH4\)(\d*)(.+)", formula)
+            if not match:
+                return None
+            ammonium_count = int(match.group(1)) if match.group(1) else 1
+        else:
+            rest = formula[3:]
+            if not rest:
+                return None
+            ammonium_count = 1
+        if ammonium_count < 1:
+            return None
+        residue_counts = dict(counts)
+        for symbol, need in (("N", ammonium_count), ("H", 4 * ammonium_count)):
+            available = residue_counts.get(symbol, 0)
+            if available < need:
+                return None
+            remaining = available - need
+            if remaining:
+                residue_counts[symbol] = remaining
+            else:
+                residue_counts.pop(symbol, None)
+        if not residue_counts:
+            return None
+        matched = _residue_match(residue_counts)
+        if matched is None:
+            return None
+        residue, charge, residue_count = matched
+        if charge * residue_count != ammonium_count:
+            return None
+        return {
+            "metal": "NH4",
+            "metal_count": ammonium_count,
+            "valence": 1,
+            "residue": residue,
+            "residue_charge": charge,
+            "residue_count": residue_count,
+        }
+
+    elements = list(counts)
+    metals = [symbol for symbol in elements if _element_kind(symbol, graph) == "metal"]
+    if len(metals) != 1:
+        return None
+    metal = metals[0]
+    if metal == "H":
+        return None
+    metal_count = counts[metal]
+    residue_counts = {
+        symbol: count for symbol, count in counts.items() if symbol != metal
+    }
+    if not residue_counts:
+        return None
+    for symbol in residue_counts:
+        if _element_kind(symbol, graph) is None:
+            return None
+    matched = _residue_match(residue_counts)
+    if matched is None:
+        return None
+    residue, charge, residue_count = matched
+    total_charge = charge * residue_count
+    if total_charge % metal_count != 0:
+        return None
+    valence = total_charge // metal_count
+    if not 1 <= valence <= 8:
+        return None
+    return {
+        "metal": metal,
+        "metal_count": metal_count,
+        "valence": valence,
+        "residue": residue,
+        "residue_charge": charge,
+        "residue_count": residue_count,
+    }
+
+
+def _classify_formula(
+    formula: str, counts: dict[str, int], graph
+) -> dict | None:
+    if formula in {"H2O", "H2O2"}:
+        return None
+    if len(counts) < 2:
+        return None
+
+    if len(counts) == 2 and "O" in counts:
+        other = next(symbol for symbol in counts if symbol != "O")
+        kind = _element_kind(other, graph)
+        if kind is None:
+            return None
+        if kind == "metal":
+            if formula in {"Al2O3", "ZnO", "BeO"}:
+                return {
+                    "kind": "amphoteric_oxide",
+                    "details": {"element": other, "metal": other},
+                }
+            if formula in {"CrO3", "Mn2O7"}:
+                return {
+                    "kind": "acidic_oxide",
+                    "details": {"element": other, "metal": other},
+                }
+            return {
+                "kind": "basic_oxide",
+                "details": {"element": other, "metal": other},
+            }
+        if formula in {"CO", "NO", "N2O"}:
+            return {
+                "kind": "non_salt_oxide",
+                "details": {"element": other},
+            }
+        return {
+            "kind": "acidic_oxide",
+            "details": {"element": other},
+        }
+
+    base = _base_parts(formula, counts, graph)
+    if base is not None:
+        return {"kind": "base", "details": base}
+
+    acid = _acid_parts(formula, counts, graph)
+    if acid is not None:
+        return {"kind": "acid", "details": acid}
+
+    salt = _salt_parts(formula, counts, graph)
+    if salt is not None:
+        return {"kind": "salt", "details": salt}
+
+    return None
+
+
+def _oxide_metal(
+    formula: str, counts: dict[str, int], graph
+) -> tuple[str, int, int] | None:
+    if len(counts) != 2 or "O" not in counts:
+        return None
+    other = next(symbol for symbol in counts if symbol != "O")
+    if _element_kind(other, graph) != "metal":
+        return None
+    return other, counts[other], counts["O"]
+
+
+def _oxide_metal_valence(counts: dict[str, int]) -> int | None:
+    other = next(symbol for symbol in counts if symbol != "O")
+    metal_count = counts[other]
+    oxygen_count = counts["O"]
+    if metal_count <= 0:
+        return None
+    total = 2 * oxygen_count
+    if total % metal_count != 0:
+        return None
+    return total // metal_count
+
+
+def _base_formula(metal: str, valence: int) -> str:
+    if valence == 1:
+        return f"{metal}OH"
+    return f"{metal}(OH){valence}"
+
+
+def _combine_salt(metal: str, valence: int, residue: str, charge: int) -> str:
+    divisor = gcd(valence, charge)
+    metal_count = charge // divisor
+    residue_count = valence // divisor
+    metal_part = metal + (str(metal_count) if metal_count > 1 else "")
+    try:
+        residue_elements = chemistry.parse_formula(residue)
+    except chemistry.ChemicalReasoningError:
+        residue_elements = {residue: 1}
+    if residue_count > 1 and len(residue_elements) > 1:
+        residue_part = f"({residue}){residue_count}"
+    elif residue_count > 1:
+        residue_part = f"{residue}{residue_count}"
+    else:
+        residue_part = residue
+    return metal_part + residue_part
+
+
+def _salt_is_soluble(metal: str, residue: str) -> bool:
+    if metal in {"Na", "K", "Li", "NH4"}:
+        return True
+    if residue in {"NO3", "NO2", "ClO4"}:
+        return True
+    if residue in {"Cl", "Br", "I"}:
+        return metal not in {"Ag", "Pb"}
+    if residue in {"SO4", "SO3"}:
+        return metal not in {"Ag", "Pb", "Ba"}
+    return False
+
+
+def _predict_reaction_pair(
+    formula_a: str,
+    counts_a: dict[str, int],
+    formula_b: str,
+    counts_b: dict[str, int],
+    graph,
+) -> dict | None:
+    if formula_a == formula_b:
+        return None
+    if formula_a == "H2O" or formula_b == "H2O":
+        other_formula = formula_b if formula_a == "H2O" else formula_a
+        other_counts = counts_b if formula_a == "H2O" else counts_a
+        other_class = _classify_formula(other_formula, other_counts, graph)
+        if other_class is None:
+            return None
+        if other_class["kind"] == "acidic_oxide":
+            acid = _OXIDE_ACIDS.get(other_formula)
+            if not acid:
+                return None
+            return {
+                "rule_local": "RuleOxideWaterReaction",
+                "products": [acid],
+                "description": (
+                    "Кислотный оксид реагирует с водой с образованием кислоты."
+                ),
+            }
+        if other_class["kind"] == "basic_oxide":
+            parts = _oxide_metal(other_formula, other_counts, graph)
+            if parts is None:
+                return None
+            metal, _, _ = parts
+            if metal not in _ACTIVE_BASIC_OXIDE_METALS:
+                return None
+            valence = _oxide_metal_valence(other_counts)
+            if valence is None:
+                return None
+            return {
+                "rule_local": "RuleOxideWaterReaction",
+                "products": [_base_formula(metal, valence)],
+                "description": (
+                    "Основной оксид активного металла реагирует с водой "
+                    "с образованием основания (щёлочи)."
+                ),
+            }
+        return None
+
+    class_a = _classify_formula(formula_a, counts_a, graph)
+    class_b = _classify_formula(formula_b, counts_b, graph)
+    if class_a is None or class_b is None:
+        return None
+    kind_a = class_a["kind"]
+    kind_b = class_b["kind"]
+
+    if {kind_a, kind_b} == {"acid", "base"}:
+        acid_formula, acid_counts, acid_class = (
+            (formula_a, counts_a, class_a)
+            if kind_a == "acid"
+            else (formula_b, counts_b, class_b)
+        )
+        base_class = class_b if kind_a == "acid" else class_a
+        acid = _acid_parts(acid_formula, acid_counts, graph)
+        if acid is None:
+            return None
+        base = base_class["details"]
+        salt = _combine_salt(
+            base["metal"],
+            base["valence"],
+            acid["residue"],
+            acid["charge"],
+        )
+        return {
+            "rule_local": "RuleNeutralizationReaction",
+            "products": [salt, "H2O"],
+            "description": (
+                "Реакция нейтрализации: кислота и основание образуют "
+                "соль и воду."
+            ),
+        }
+
+    def _acidic_and_base() -> dict | None:
+        if kind_a == "acidic_oxide" and kind_b == "base":
+            oxide_formula = formula_a
+            base_class = class_b
+        elif kind_b == "acidic_oxide" and kind_a == "base":
+            oxide_formula = formula_b
+            base_class = class_a
+        else:
+            return None
+        residue_info = _OXIDE_RESIDUES.get(oxide_formula)
+        base = base_class["details"]
+        if residue_info is None or base["metal"] not in _ALKALI_METALS:
+            return None
+        residue, charge = residue_info
+        salt = _combine_salt(base["metal"], base["valence"], residue, charge)
+        return {
+            "rule_local": "RuleAcidBasicOxideReaction",
+            "products": [salt, "H2O"],
+            "description": (
+                "Кислотный оксид и щёлочь образуют соль и воду."
+            ),
+        }
+
+    predicted = _acidic_and_base()
+    if predicted is not None:
+        return predicted
+
+    def _basic_oxide_and_acid() -> dict | None:
+        if kind_a == "basic_oxide" and kind_b == "acid":
+            oxide_formula, oxide_counts = formula_a, counts_a
+            acid_formula, acid_counts = formula_b, counts_b
+        elif kind_b == "basic_oxide" and kind_a == "acid":
+            oxide_formula, oxide_counts = formula_b, counts_b
+            acid_formula, acid_counts = formula_a, counts_a
+        else:
+            return None
+        parts = _oxide_metal(oxide_formula, oxide_counts, graph)
+        if parts is None:
+            return None
+        metal, _, _ = parts
+        valence = _oxide_metal_valence(oxide_counts)
+        acid = _acid_parts(acid_formula, acid_counts, graph)
+        if valence is None or acid is None:
+            return None
+        salt = _combine_salt(
+            metal, valence, acid["residue"], acid["charge"]
+        )
+        return {
+            "rule_local": "RuleAcidBasicOxideReaction",
+            "products": [salt, "H2O"],
+            "description": (
+                "Основной оксид и кислота образуют соль и воду."
+            ),
+        }
+
+    predicted = _basic_oxide_and_acid()
+    if predicted is not None:
+        return predicted
+
+    if {kind_a, kind_b} == {"salt", "base"}:
+        if kind_a == "salt" and kind_b == "base":
+            salt_class, base_class = class_a, class_b
+        else:
+            salt_class, base_class = class_b, class_a
+        salt = salt_class["details"]
+        base = base_class["details"]
+        if base["metal"] not in _SALT_ALKALI_METALS:
+            return None
+        if salt["metal"] in {"NH4"}:
+            return None
+        if salt["metal"] == base["metal"]:
+            return None
+        if salt["metal"] not in _INSOLUBLE_HYDROXIDE_METALS:
+            return None
+        if not _salt_is_soluble(salt["metal"], salt["residue"]):
+            return None
+        new_base = _base_formula(salt["metal"], salt["valence"])
+        new_salt = _combine_salt(
+            base["metal"],
+            base["valence"],
+            salt["residue"],
+            salt["residue_charge"],
+        )
+        return {
+            "rule_local": "RuleSaltAlkaliReaction",
+            "products": [new_base, new_salt],
+            "description": (
+                "Растворимая соль и щёлочь образуют нерастворимое основание "
+                "и новую соль."
+            ),
+        }
+
+    return None
+
+
+def _balance_predicted_reaction(
+    reactant_formulas: list[str], product_formulas: list[str]
+) -> tuple[Any, str, str] | None:
+    try:
+        equation = chemistry.ChemicalEquation(
+            left=tuple(
+                chemistry.ReactionTerm(formula=formula, coefficient=1)
+                for formula in reactant_formulas
+            ),
+            right=tuple(
+                chemistry.ReactionTerm(formula=formula, coefficient=1)
+                for formula in product_formulas
+            ),
+            arrow="=",
+        )
+        balanced = chemistry.balance_equation(equation)
+    except chemistry.ChemicalReasoningError:
+        return None
+    return balanced, balanced.render(), balanced.render_atom_counts()
+
+
+def _classification_extra_text(cls: dict) -> str:
+    kind = cls["kind"]
+    details = cls["details"]
+    if kind == "acid":
+        if details.get("oxygen_containing"):
+            return "кислородсодержащая кислота"
+        return "бескислородная кислота"
+    if kind == "base" and details.get("soluble"):
+        return "растворимое основание, щёлочь"
+    return ""
+
+
+def _fast_formula_classification(
+    question: str,
+    low: str,
+    ontology,
+    graph,
+    individuals: set[str],
+) -> dict | None:
+    open_classification = bool(_CLASSIFY_OPEN_RE.search(low)) or bool(
+        re.search(r"определ\w*\s+класс", low)
+    )
+    yes_no = False
+    if not open_classification:
+        if any(marker in low for marker in _CLASSIFY_YESNO_MARKERS):
+            yes_no = True
+        elif "?" in question and re.search(
+            r"(?:^|\s)[-—–]\s*(?:это\s+)?", low
+        ):
+            yes_no = True
+    if not open_classification and not yes_no:
+        return None
+
+    formulas = _extract_formulas(question)
+    if len(formulas) != 1:
+        return None
+    formula, counts = formulas[0]
+    cls = _classify_formula(formula, counts, graph)
+    if cls is None:
+        return None
+    kind = cls["kind"]
+    class_local = _FORMULA_CLASS_LOCALS[kind]
+    class_uri = str(CHEM[class_local])
+    rule_local = _FORMULA_RULE_LOCALS[kind]
+    class_label = _label_for(class_uri, graph, ontology)
+    display = _formula_display(formula, graph, ontology)
+    detail_text = _classification_extra_text(cls)
+    detail_suffix = f" ({detail_text})" if detail_text else ""
+
+    element_steps = _element_type_steps(counts, graph, ontology)
+    if element_steps is None:
+        return None
+    steps: list[dict] = list(element_steps)
+
+    if yes_no:
+        target_local = None
+        for pattern, candidate in _TARGET_CLASS_PATTERNS:
+            if re.search(pattern, low):
+                target_local = candidate
+                break
+        if target_local is None:
+            return None
+        target_uri = str(CHEM[target_local])
+        path = _subclass_path(graph, class_uri, target_uri)
+        if path is None:
+            return None
+        target_label = _label_for(target_uri, graph, ontology)
+        chain = _ancestor_chain(graph, class_uri)
+        chain_labels = [_label_for(uri, graph, ontology) for uri in chain]
+        answer = (
+            f"Да, {display} относится к классу «{target_label}»"
+            f"{detail_suffix}."
+        )
+        if len(chain_labels) > 1:
+            answer += (
+                " Цепочка классов онтологии: "
+                + " → ".join(chain_labels)
+                + "."
+            )
+        _append_evidence_steps(
+            steps, class_uri, ontology, context="класс вещества"
+        )
+        rule_steps_quotes = _append_rule_evidence_steps(
+            steps, [rule_local], ontology
+        )
+        if rule_steps_quotes is None:
+            return None
+        if len(path) > 1:
+            for prev_uri, next_uri in zip(path, path[1:]):
+                prev_label = _label_for(prev_uri, graph, ontology)
+                next_label = _label_for(next_uri, graph, ontology)
+                steps.append(
+                    make_step(
+                        "ontology",
+                        (
+                            f"Класс «{prev_label}» является подклассом класса "
+                            f"«{next_label}» (rdfs:subClassOf)."
+                        ),
+                        ontology_source(
+                            prev_uri,
+                            label=prev_label,
+                            object_uri=next_uri,
+                            predicate="rdfs:subClassOf",
+                        ),
+                    )
+                )
+        computation = (
+            f"{display}: по составу формулы и типу элементов вещество "
+            f"отнесено к классу «{class_label}» ({_FORMULA_KIND_LABELS[kind]})."
+        )
+        steps.append(
+            make_step("computation", computation, computation_source(computation))
+        )
+        premises = list(range(1, len(steps) + 1))
+        steps.append(
+            make_step(
+                "conclusion",
+                answer,
+                derivation_source(premises),
+                premises=premises,
+            )
+        )
+        derivation = build_derivation(
+            "formula_classification_fast_path",
+            steps,
+            reason=(
+                "Класс вещества определён по формуле и правилу вывода онтологии."
+            ),
+        )
+        uris = [str(CHEM[formula])] if str(CHEM[formula]) in individuals else []
+        uris.extend([class_uri, *[str(CHEM[s]) for s in sorted(counts)]])
+        uris.append(_rule_uri(rule_local))
+        return _finalize_fast(
+            question,
+            definition="",
+            answer=answer,
+            explanation="",
+            quotes=rule_steps_quotes,
+            ontology_uris=uris,
+            derivation=derivation,
+        )
+
+    chain = _ancestor_chain(graph, class_uri)
+    chain_labels = [_label_for(uri, graph, ontology) for uri in chain]
+    if chain:
+        _append_evidence_steps(
+            steps, class_uri, ontology, context="класс вещества"
+        )
+    rule_steps_quotes = _append_rule_evidence_steps(
+        steps, [rule_local], ontology
+    )
+    if rule_steps_quotes is None:
+        return None
+    for prev_uri, next_uri in zip(chain, chain[1:]):
+        prev_label = _label_for(prev_uri, graph, ontology)
+        next_label = _label_for(next_uri, graph, ontology)
+        steps.append(
+            make_step(
+                "ontology",
+                (
+                    f"Класс «{prev_label}» является подклассом класса "
+                    f"«{next_label}» (rdfs:subClassOf)."
+                ),
+                ontology_source(
+                    prev_uri,
+                    label=prev_label,
+                    object_uri=next_uri,
+                    predicate="rdfs:subClassOf",
+                ),
+            )
+        )
+    computation = (
+        f"{display}: по составу формулы и типу элементов вещество "
+        f"отнесено к классу «{class_label}» ({_FORMULA_KIND_LABELS[kind]})."
+    )
+    steps.append(
+        make_step("computation", computation, computation_source(computation))
+    )
+    answer = f"{display} относится к классу «{class_label}»{detail_suffix}."
+    if len(chain_labels) > 1:
+        answer += (
+            " Цепочка классов онтологии: "
+            + " → ".join(chain_labels)
+            + "."
+        )
+    premises = list(range(1, len(steps) + 1))
+    steps.append(
+        make_step(
+            "conclusion",
+            answer,
+            derivation_source(premises),
+            premises=premises,
+        )
+    )
+    derivation = build_derivation(
+        "formula_classification_fast_path",
+        steps,
+        reason=(
+            "Класс вещества определён по формуле и правилу вывода онтологии."
+        ),
+    )
+    uris = [str(CHEM[formula])] if str(CHEM[formula]) in individuals else []
+    uris.extend([class_uri, *[str(CHEM[s]) for s in sorted(counts)]])
+    uris.append(_rule_uri(rule_local))
+    return _finalize_fast(
+        question,
+        definition="",
+        answer=answer,
+        explanation="",
+        quotes=rule_steps_quotes,
+        ontology_uris=uris,
+        derivation=derivation,
+    )
+
+
+def _fast_reaction_prediction(
+    question: str,
+    low: str,
+    ontology,
+    graph,
+    individuals: set[str],
+) -> dict | None:
+    if _QUANTITY_RE.search(low) or _MOLAR_MASS_RE.search(low):
+        return None
+    if (
+        _WANTS_MASS_RE.search(low)
+        or _WANTS_AMOUNT_RE.search(low)
+        or _WANTS_VOLUME_RE.search(low)
+    ):
+        return None
+    formulas = _extract_formulas(question)
+    if len(formulas) != 2:
+        return None
+    marker = bool(
+        re.search(
+            r"(?:реакц|взаимодейств|реагир|уравнен|получ\w*\s+при|"
+            r"образу\w*\s+при)",
+            low,
+        )
+    )
+    if not marker and "+" not in question:
+        return None
+    (formula_a, counts_a), (formula_b, counts_b) = formulas
+    predicted = _predict_reaction_pair(
+        formula_a, counts_a, formula_b, counts_b, graph
+    )
+    if predicted is None:
+        return None
+    balanced_result = _balance_predicted_reaction(
+        [formula_a, formula_b], predicted["products"]
+    )
+    if balanced_result is None:
+        return None
+    balanced, equation_text, atom_counts_text = balanced_result
+
+    class_parts: list[str] = []
+    uris: list[str] = []
+    for formula, counts in formulas:
+        if formula == "H2O":
+            class_parts.append(f"{formula} — вода")
+            continue
+        cls = _classify_formula(formula, counts, graph)
+        if cls is None:
+            return None
+        class_local = _FORMULA_CLASS_LOCALS[cls["kind"]]
+        class_uri = str(CHEM[class_local])
+        class_label = _label_for(class_uri, graph, ontology)
+        class_parts.append(f"{formula} — {_FORMULA_KIND_LABELS[cls['kind']]}")
+        uris.append(class_uri)
+        if str(CHEM[formula]) in individuals:
+            uris.append(str(CHEM[formula]))
+        for symbol in sorted(counts):
+            uris.append(str(CHEM[symbol]))
+
+    steps: list[dict] = []
+    all_counts: dict[str, int] = {}
+    for _, counts in formulas:
+        all_counts.update(counts)
+    element_steps = _element_type_steps(all_counts, graph, ontology)
+    if element_steps is None:
+        return None
+    steps.extend(element_steps)
+    rule_local = predicted["rule_local"]
+    rule_quotes = _append_rule_evidence_steps(steps, [rule_local], ontology)
+    if rule_quotes is None:
+        return None
+    classification_text = "Классы реагентов: " + "; ".join(class_parts) + "."
+    steps.append(
+        make_step(
+            "computation",
+            classification_text,
+            computation_source(classification_text),
+        )
+    )
+    balance_text = (
+        f"Уравнение реакции: {equation_text}. "
+        f"Проверка сохранения атомов: {atom_counts_text}."
+    )
+    steps.append(
+        make_step(
+            "computation", balance_text, computation_source(balance_text)
+        )
+    )
+    answer = (
+        f"{predicted['description']} Уравнение реакции: {equation_text}."
+    )
+    premises = list(range(1, len(steps) + 1))
+    steps.append(
+        make_step(
+            "conclusion",
+            answer,
+            derivation_source(premises),
+            premises=premises,
+        )
+    )
+    derivation = build_derivation(
+        "reaction_prediction_fast_path",
+        steps,
+        reason=(
+            "Тип реакции определён по классам реагентов, коэффициенты — "
+            "балансировкой уравнения."
+        ),
+    )
+    uris.append(_rule_uri(rule_local))
+    deduped_uris = list(dict.fromkeys(uris))
+    return _finalize_fast(
+        question,
+        definition="",
+        answer=answer,
+        explanation=classification_text,
+        quotes=rule_quotes,
+        ontology_uris=deduped_uris,
+        derivation=derivation,
+    )
+
+
+def _find_quantities(text: str) -> list[dict]:
+    quantities: list[dict] = []
+    for match in _QUANTITY_RE.finditer(text):
+        unit = match.group("unit").lower()
+        after = text[match.end() : match.end() + 12]
+        if unit in {"г", "гр"} and re.match(r"\s*/\s*моль", after):
+            continue
+        value = Decimal(match.group("value").replace(",", "."))
+        if unit == "кг":
+            kind = "mass"
+            value *= Decimal(1000)
+        elif unit.startswith("г"):
+            kind = "mass"
+        elif unit.startswith("мол"):
+            kind = "amount"
+        else:
+            kind = "volume"
+        quantities.append(
+            {
+                "kind": kind,
+                "value": value,
+                "unit": unit,
+                "start": match.start(),
+                "end": match.end(),
+            }
+        )
+    return quantities
+
+
+def _nearest_formula_for_quantity(
+    quantity: dict,
+    spans: list[tuple[int, int, str, dict[str, int]]],
+) -> str | None:
+    best_formula = None
+    best_gap: int | None = None
+    tied = False
+    for start, end, formula, _ in spans:
+        if start >= quantity["end"]:
+            gap = start - quantity["end"]
+        elif end <= quantity["start"]:
+            gap = quantity["start"] - end
+        else:
+            gap = 0
+        if gap > 50:
+            continue
+        if best_gap is None or gap < best_gap:
+            best_gap = gap
+            best_formula = formula
+            tied = False
+        elif gap == best_gap and formula != best_formula:
+            tied = True
+    if tied:
+        return None
+    return best_formula
+
+
+def _wants_kinds(low: str) -> list[str]:
+    kinds: list[str] = []
+    if _WANTS_MASS_RE.search(low):
+        kinds.append("mass")
+    if _WANTS_AMOUNT_RE.search(low):
+        kinds.append("amount")
+    if _WANTS_VOLUME_RE.search(low):
+        kinds.append("volume")
+    return kinds
+
+
+def _normal_conditions_conflict(low: str) -> bool:
+    if not re.search(r"(?:температур|давлен|°c|atm|атм)", low):
+        return False
+    return not re.search(
+        r"(?:нормальн\w*\s+услови|н\.?\s*у\.?)", low
+    )
+
+
+def _fast_calculations(
+    question: str,
+    low: str,
+    ontology,
+    graph,
+    individuals: set[str],
+) -> dict | None:
+    text = normalize_yo(question)
+    spans = _extract_formula_spans(question)
+    formulas = _extract_formulas(question)
+    quantities = _find_quantities(text)
+
+    if _MOLAR_MASS_RE.search(low):
+        if len(formulas) != 1 or quantities:
+            return None
+        formula, counts = formulas[0]
+        steps: list[dict] = []
+        rule_quotes = _append_rule_evidence_steps(
+            steps, ["RuleMolarMassAndAmountRelations"], ontology
+        )
+        if rule_quotes is None:
+            return None
+        facts = _mass_facts_steps([counts], graph, ontology)
+        if facts is None:
+            return None
+        mass_steps, masses = facts
+        steps.extend(mass_steps)
+        molar_mass, calculation = _molar_mass(formula, counts, masses)
+        steps.append(
+            make_step(
+                "computation", calculation, computation_source(calculation)
+            )
+        )
+        answer = f"Молярная масса {formula} равна {_fmt_number(molar_mass)} г/моль."
+        premises = list(range(1, len(steps) + 1))
+        steps.append(
+            make_step(
+                "conclusion",
+                answer,
+                derivation_source(premises),
+                premises=premises,
+            )
+        )
+        derivation = build_derivation(
+            "calculation_fast_path",
+            steps,
+            reason="Молярная масса вычислена по относительным атомным массам.",
+        )
+        return _finalize_fast(
+            question,
+            definition="",
+            answer=answer,
+            explanation=calculation,
+            quotes=rule_quotes,
+            ontology_uris=[
+                _rule_uri("RuleMolarMassAndAmountRelations"),
+                *[str(CHEM[s]) for s in sorted(counts)],
+            ],
+            derivation=derivation,
+        )
+
+    target_kinds = _wants_kinds(low)
+    if len(target_kinds) != 1:
+        return None
+    target_kind = target_kinds[0]
+    if len(quantities) != 1:
+        return None
+    quantity = quantities[0]
+    if _normal_conditions_conflict(low):
+        return None
+
+    if len(formulas) == 1:
+        formula, counts = formulas[0]
+        known_kind = quantity["kind"]
+        if known_kind == target_kind:
+            return None
+        if (
+            known_kind == "volume" or target_kind == "volume"
+        ) and formula not in _GAS_FORMULAS:
+            return None
+        rule_locals: list[str] = []
+        needs_molar_mass = known_kind == "mass" or target_kind == "mass"
+        if needs_molar_mass:
+            rule_locals.append("RuleMolarMassAndAmountRelations")
+        if known_kind == "volume" or target_kind == "volume":
+            rule_locals.append("RuleGasVolumeAndReactionStoichiometry")
+        if not rule_locals:
+            return None
+        steps = []
+        rule_quotes = _append_rule_evidence_steps(steps, rule_locals, ontology)
+        if rule_quotes is None:
+            return None
+        masses: dict[str, Decimal] = {}
+        molar_mass: Decimal | None = None
+        if needs_molar_mass:
+            facts = _mass_facts_steps([counts], graph, ontology)
+            if facts is None:
+                return None
+            mass_steps, masses = facts
+            steps.extend(mass_steps)
+            molar_mass, calculation = _molar_mass(formula, counts, masses)
+            steps.append(
+                make_step(
+                    "computation",
+                    calculation,
+                    computation_source(calculation),
+                )
+            )
+
+        value = quantity["value"]
+        if known_kind == "mass":
+            assert molar_mass is not None
+            moles = value / molar_mass
+            conversion = (
+                f"n({formula}) = m / M = {_fmt_number(value)} / "
+                f"{_fmt_number(molar_mass)} = {_fmt_number(moles)} моль."
+            )
+            steps.append(
+                make_step(
+                    "computation", conversion, computation_source(conversion)
+                )
+            )
+        elif known_kind == "amount":
+            moles = value
+        else:
+            moles = value / Decimal("22.4")
+            conversion = (
+                f"n({formula}) = V / V_m = {_fmt_number(value)} / 22,4 = "
+                f"{_fmt_number(moles)} моль (н. у.)."
+            )
+            steps.append(
+                make_step(
+                    "computation", conversion, computation_source(conversion)
+                )
+            )
+
+        explanation = ""
+        if target_kind == "amount":
+            answer = f"Количество вещества n({formula}) = {_fmt_number(moles)} моль."
+        elif target_kind == "mass":
+            assert molar_mass is not None
+            result = moles * molar_mass
+            explanation = (
+                f"m({formula}) = n·M = {_fmt_number(moles)}·"
+                f"{_fmt_number(molar_mass)} = {_fmt_number(result)} г."
+            )
+            steps.append(
+                make_step(
+                    "computation",
+                    explanation,
+                    computation_source(explanation),
+                )
+            )
+            answer = f"Масса m({formula}) = {_fmt_number(result)} г."
+        else:
+            result = moles * Decimal("22.4")
+            explanation = (
+                f"V({formula}) = n·V_m = {_fmt_number(moles)}·22,4 = "
+                f"{_fmt_number(result)} л (н. у.)."
+            )
+            steps.append(
+                make_step(
+                    "computation",
+                    explanation,
+                    computation_source(explanation),
+                )
+            )
+            answer = f"Объём V({formula}) = {_fmt_number(result)} л (н. у.)."
+
+        premises = list(range(1, len(steps) + 1))
+        steps.append(
+            make_step(
+                "conclusion",
+                answer,
+                derivation_source(premises),
+                premises=premises,
+            )
+        )
+        derivation = build_derivation(
+            "calculation_fast_path",
+            steps,
+            reason="Расчёт выполнен по формулам количества вещества.",
+        )
+        uris = [
+            *(_rule_uri(rule) for rule in rule_locals),
+            str(CHEM[formula]) if str(CHEM[formula]) in individuals else "",
+            *[str(CHEM[s]) for s in sorted(counts)],
+        ]
+        return _finalize_fast(
+            question,
+            definition="",
+            answer=answer,
+            explanation=explanation,
+            quotes=rule_quotes,
+            ontology_uris=[uri for uri in uris if uri],
+            derivation=derivation,
+        )
+
+    # Stoichiometry by a predicted reaction equation.
+    if len(formulas) < 2:
+        return None
+    known_formula = _nearest_formula_for_quantity(quantity, spans)
+    if known_formula is None:
+        return None
+    counts_by_formula = {formula: counts for formula, counts in formulas}
+    candidates: list[tuple[Any, dict, str, str, dict, dict]] = []
+    for index, (formula_a, counts_a) in enumerate(formulas):
+        for formula_b, counts_b in formulas[index + 1 :]:
+            predicted = _predict_reaction_pair(
+                formula_a, counts_a, formula_b, counts_b, graph
+            )
+            if predicted is None:
+                continue
+            if known_formula not in {formula_a, formula_b}:
+                continue
+            balanced_result = _balance_predicted_reaction(
+                [formula_a, formula_b], predicted["products"]
+            )
+            if balanced_result is None:
+                continue
+            balanced, equation_text, atom_counts_text = balanced_result
+            candidates.append(
+                (
+                    balanced,
+                    predicted,
+                    formula_a,
+                    formula_b,
+                    counts_a,
+                    counts_b,
+                )
+            )
+    if len(candidates) != 1:
+        return None
+    (
+        balanced,
+        predicted,
+        formula_a,
+        formula_b,
+        counts_a,
+        counts_b,
+    ) = candidates[0]
+    equation_text = balanced.render()
+    atom_counts_text = balanced.render_atom_counts()
+    reactant_set = {term.formula for term in balanced.equation.left}
+    product_set = {term.formula for term in balanced.equation.right}
+    if known_formula not in reactant_set:
+        return None
+    explicit_formulas = {formula for formula, _ in formulas}
+
+    target_formula = None
+    if _FORMATION_RE.search(low):
+        product_candidates = [
+            formula
+            for formula in explicit_formulas
+            if formula in product_set and formula != known_formula
+        ]
+        if len(product_candidates) == 1:
+            target_formula = product_candidates[0]
+        elif not product_candidates:
+            inferred = [formula for formula in predicted["products"] if formula != "H2O"]
+            if len(inferred) == 1:
+                target_formula = inferred[0]
+    elif _CONSUMPTION_RE.search(low):
+        reactant_candidates = [
+            formula for formula in reactant_set if formula != known_formula
+        ]
+        if len(reactant_candidates) == 1:
+            target_formula = reactant_candidates[0]
+    else:
+        remaining = [
+            formula
+            for formula in explicit_formulas
+            if formula != known_formula
+            and (formula in reactant_set or formula in product_set)
+        ]
+        if len(remaining) == 1:
+            target_formula = remaining[0]
+    if target_formula is None:
+        return None
+    if target_formula not in reactant_set and target_formula not in product_set:
+        return None
+    if target_kind == "volume" and target_formula not in _GAS_FORMULAS:
+        return None
+    if quantity["kind"] == "volume" and known_formula not in _GAS_FORMULAS:
+        return None
+
+    rule_locals = [predicted["rule_local"]]
+    needs_molar_mass = quantity["kind"] == "mass" or target_kind == "mass"
+    if needs_molar_mass:
+        rule_locals.append("RuleMolarMassAndAmountRelations")
+    rule_locals.append("RuleGasVolumeAndReactionStoichiometry")
+    rule_locals = list(dict.fromkeys(rule_locals))
+    steps = []
+    rule_quotes = _append_rule_evidence_steps(steps, rule_locals, ontology)
+    if rule_quotes is None:
+        return None
+
+    counts_needed: list[dict[str, int]] = []
+    if quantity["kind"] == "mass":
+        counts_needed.append(counts_by_formula[known_formula])
+    if target_kind == "mass":
+        if target_formula not in counts_by_formula:
+            try:
+                counts_by_formula[target_formula] = chemistry.parse_formula(
+                    target_formula
+                )
+            except chemistry.ChemicalReasoningError:
+                return None
+        counts_needed.append(counts_by_formula[target_formula])
+    masses: dict[str, Decimal] = {}
+    if counts_needed:
+        facts = _mass_facts_steps(counts_needed, graph, ontology)
+        if facts is None:
+            return None
+        mass_steps, masses = facts
+        steps.extend(mass_steps)
+
+    known_molar_mass: Decimal | None = None
+    if quantity["kind"] == "mass":
+        known_counts = counts_by_formula[known_formula]
+        known_molar_mass, calculation = _molar_mass(
+            known_formula, known_counts, masses
+        )
+        steps.append(
+            make_step("computation", calculation, computation_source(calculation))
+        )
+        known_moles = quantity["value"] / known_molar_mass
+        conversion = (
+            f"n({known_formula}) = m / M = {_fmt_number(quantity['value'])} / "
+            f"{_fmt_number(known_molar_mass)} = {_fmt_number(known_moles)} моль."
+        )
+        steps.append(
+            make_step("computation", conversion, computation_source(conversion))
+        )
+    elif quantity["kind"] == "amount":
+        known_moles = quantity["value"]
+    else:
+        known_moles = quantity["value"] / Decimal("22.4")
+        conversion = (
+            f"n({known_formula}) = V / V_m = {_fmt_number(quantity['value'])} / "
+            f"22,4 = {_fmt_number(known_moles)} моль (н. у.)."
+        )
+        steps.append(
+            make_step("computation", conversion, computation_source(conversion))
+        )
+
+    coefficients: dict[str, int] = {}
+    for term in (*balanced.equation.left, *balanced.equation.right):
+        coefficients[term.formula] = term.coefficient
+    known_coefficient = coefficients.get(known_formula)
+    target_coefficient = coefficients.get(target_formula)
+    if not known_coefficient or not target_coefficient:
+        return None
+    target_moles = (
+        known_moles * Decimal(target_coefficient) / Decimal(known_coefficient)
+    )
+    ratio_text = (
+        f"По уравнению реакции {equation_text}: "
+        f"n({target_formula}) = n({known_formula}) · "
+        f"{target_coefficient} / {known_coefficient} = "
+        f"{_fmt_number(known_moles)} · {target_coefficient} / "
+        f"{known_coefficient} = {_fmt_number(target_moles)} моль."
+    )
+    steps.append(
+        make_step(
+            "computation",
+            f"Уравнение реакции: {equation_text}. "
+            f"Проверка сохранения атомов: {atom_counts_text}.",
+            computation_source(
+                f"Уравнение реакции: {equation_text}. "
+                f"Проверка сохранения атомов: {atom_counts_text}."
+            ),
+        )
+    )
+    steps.append(
+        make_step("computation", ratio_text, computation_source(ratio_text))
+    )
+
+    if target_kind == "amount":
+        answer = (
+            f"По уравнению {equation_text}: количество вещества "
+            f"n({target_formula}) = {_fmt_number(target_moles)} моль."
+        )
+    elif target_kind == "mass":
+        target_counts = counts_by_formula[target_formula]
+        target_molar_mass, calculation = _molar_mass(
+            target_formula, target_counts, masses
+        )
+        steps.append(
+            make_step(
+                "computation", calculation, computation_source(calculation)
+            )
+        )
+        result = target_moles * target_molar_mass
+        calculation = (
+            f"m({target_formula}) = n·M = {_fmt_number(target_moles)}·"
+            f"{_fmt_number(target_molar_mass)} = {_fmt_number(result)} г."
+        )
+        steps.append(
+            make_step("computation", calculation, computation_source(calculation))
+        )
+        answer = (
+            f"По уравнению {equation_text}: масса {target_formula} "
+            f"равна {_fmt_number(result)} г."
+        )
+    else:
+        result = target_moles * Decimal("22.4")
+        calculation = (
+            f"V({target_formula}) = n·V_m = {_fmt_number(target_moles)}·22,4 = "
+            f"{_fmt_number(result)} л (н. у.)."
+        )
+        steps.append(
+            make_step("computation", calculation, computation_source(calculation))
+        )
+        answer = (
+            f"По уравнению {equation_text}: объём {target_formula} "
+            f"равен {_fmt_number(result)} л (н. у.)."
+        )
+
+    premises = list(range(1, len(steps) + 1))
+    steps.append(
+        make_step(
+            "conclusion",
+            answer,
+            derivation_source(premises),
+            premises=premises,
+        )
+    )
+    derivation = build_derivation(
+        "calculation_fast_path",
+        steps,
+        reason=(
+            "Расчёт выполнен по уравнению реакции и формулам количества "
+            "вещества."
+        ),
+    )
+    uris = [_rule_uri(rule) for rule in rule_locals]
+    for formula, _ in formulas:
+        if str(CHEM[formula]) in individuals:
+            uris.append(str(CHEM[formula]))
+    return _finalize_fast(
+        question,
+        definition="",
+        answer=answer,
+        explanation=ratio_text,
+        quotes=rule_quotes,
+        ontology_uris=list(dict.fromkeys(uris)),
+        derivation=derivation,
+    )
+
+
 def _fast_ontology_facts(
     question: str,
     ontology,
@@ -2073,6 +3875,22 @@ def _fast_ontology_facts(
     )
     if rule_answer is not None:
         return rule_answer
+
+    calculation_answer = _fast_calculations(
+        question, low, ontology, graph, individuals
+    )
+    if calculation_answer is not None:
+        return calculation_answer
+    reaction_answer = _fast_reaction_prediction(
+        question, low, ontology, graph, individuals
+    )
+    if reaction_answer is not None:
+        return reaction_answer
+    formula_classification = _fast_formula_classification(
+        question, low, ontology, graph, individuals
+    )
+    if formula_classification is not None:
+        return formula_classification
 
     if _COMPOSITION_RE.search(low):
         return _fast_composition(question, ontology, graph, individuals)

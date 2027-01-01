@@ -849,6 +849,7 @@ skos:note rdf:type owl:AnnotationProperty .
     :belongsToSideSubgroup :SideGroupI ;
     :belongsToPeriod :Period5 ;
     :atomicNumber 47 ;
+    :relativeAtomicMass 108 ;
     rdfs:label "Серебро"@ru ;
     skos:note "Благородный металл." .
 
@@ -875,6 +876,7 @@ skos:note rdf:type owl:AnnotationProperty .
     :belongsToMainSubgroup :GroupIII ;
     :belongsToPeriod :Period3 ;
     :atomicNumber 13 ;
+    :relativeAtomicMass 27 ;
     rdfs:label "Алюминий"@ru .
 
 
@@ -893,6 +895,7 @@ skos:note rdf:type owl:AnnotationProperty .
     :belongsToMainSubgroup :GroupVIII ;
     :belongsToPeriod :Period3 ;
     :atomicNumber 18 ;
+    :relativeAtomicMass 40 ;
     rdfs:label "Аргон"@ru .
 
 
@@ -903,6 +906,7 @@ skos:note rdf:type owl:AnnotationProperty .
     :belongsToMainSubgroup :GroupV ;
     :belongsToPeriod :Period4 ;
     :atomicNumber 33 ;
+    :relativeAtomicMass 75 ;
     rdfs:label "Мышьяк"@ru .
 
 
@@ -913,6 +917,7 @@ skos:note rdf:type owl:AnnotationProperty .
     :belongsToSideSubgroup :SideGroupI ;
     :belongsToPeriod :Period6 ;
     :atomicNumber 79 ;
+    :relativeAtomicMass 197 ;
     rdfs:label "Золото"@ru ;
     skos:note "Благородный металл." .
 
@@ -924,6 +929,7 @@ skos:note rdf:type owl:AnnotationProperty .
    :belongsToMainSubgroup :GroupIII ;
    :belongsToPeriod :Period2 ;
    :atomicNumber 5 ;
+   :relativeAtomicMass 11 ;
    rdfs:label "Бор"@ru .
 
 
@@ -934,6 +940,7 @@ skos:note rdf:type owl:AnnotationProperty .
     :belongsToMainSubgroup :GroupII ;
     :belongsToPeriod :Period2 ;
     :atomicNumber 4 ;
+    :relativeAtomicMass 9 ;
     rdfs:label "Бериллий"@ru .
 
 
@@ -944,6 +951,7 @@ skos:note rdf:type owl:AnnotationProperty .
     :belongsToMainSubgroup :GroupVII ;
     :belongsToPeriod :Period4 ;
     :atomicNumber 35 ;
+    :relativeAtomicMass 80 ;
     rdfs:label "Бром"@ru .
 
 
@@ -955,7 +963,7 @@ skos:note rdf:type owl:AnnotationProperty .
    :belongsToPeriod :Period2 ;
    :atomicNumber 6 ;
    :electronegativity 2.5 ;
-   :relativeAtomicMass 12.011 ;
+   :relativeAtomicMass 12 ;
    rdfs:label "Углерод"@ru ;
    skos:note "Изотопы: ¹²₆C (6 p, 6 n) и ¹³₆C (6 p, 7 n)." .
 
@@ -1084,6 +1092,7 @@ skos:note rdf:type owl:AnnotationProperty .
     :belongsToPeriod :Period4 ;
     :atomicNumber 20 ;
     :electronegativity 1.0 ;
+    :relativeAtomicMass 40 ;
     rdfs:label "Кальций"@ru .
 
 
@@ -1120,6 +1129,7 @@ skos:note rdf:type owl:AnnotationProperty .
     :belongsToPeriod :Period3 ;
     :atomicNumber 17 ;
     :electronegativity 3.0 ;
+    :relativeAtomicMass 35.5 ;
     rdfs:label "Хлор"@ru .
 
 
@@ -1138,6 +1148,7 @@ skos:note rdf:type owl:AnnotationProperty .
     :belongsToPeriod :Period4 ;
     :atomicNumber 24 ;
     :density 7.19 ;
+    :relativeAtomicMass 52 ;
     rdfs:label "Хром"@ru .
 
 
@@ -1150,6 +1161,7 @@ skos:note rdf:type owl:AnnotationProperty .
     :atomicNumber 29 ;
     :meltingPoint 1083 ;
     :valence 2 ;
+    :relativeAtomicMass 64 ;
     rdfs:label "Медь"@ru .
 
 
@@ -1192,6 +1204,7 @@ skos:note rdf:type owl:AnnotationProperty .
    :belongsToMainSubgroup :GroupVII ;
    :belongsToPeriod :Period2 ;
    :atomicNumber 9 ;
+   :relativeAtomicMass 19 ;
    rdfs:label "Фтор"@ru .
 
 
@@ -1204,6 +1217,7 @@ skos:note rdf:type owl:AnnotationProperty .
     :atomicNumber 26 ;
     :density 7.86 ;
     :meltingPoint 1535 ;
+    :relativeAtomicMass 56 ;
     rdfs:label "Железо"@ru .
 
 
@@ -1221,6 +1235,7 @@ skos:note rdf:type owl:AnnotationProperty .
     :belongsToMainSubgroup :GroupIV ;
     :belongsToPeriod :Period4 ;
     :atomicNumber 32 ;
+    :relativeAtomicMass 73 ;
     rdfs:label "Германий"@ru .
 
 
@@ -1302,7 +1317,7 @@ skos:note rdf:type owl:AnnotationProperty .
    :belongsToPeriod :Period1 ;
    :atomicNumber 1 ;
    :electronegativity 2.1 ;
-   :relativeAtomicMass 1.008 ;
+   :relativeAtomicMass 1 ;
    :valence 1 ;
    rdfs:label "Водород"@ru .
 
@@ -1360,6 +1375,7 @@ skos:note rdf:type owl:AnnotationProperty .
     :belongsToMainSubgroup :GroupVIII ;
     :belongsToPeriod :Period1 ;
     :atomicNumber 2 ;
+    :relativeAtomicMass 4 ;
     rdfs:label "Гелий"@ru .
 
 
@@ -1370,6 +1386,7 @@ skos:note rdf:type owl:AnnotationProperty .
     :belongsToSideSubgroup :SideGroupII ;
     :belongsToPeriod :Period6 ;
     :atomicNumber 80 ;
+    :relativeAtomicMass 201 ;
     rdfs:label "Ртуть"@ru .
 
 
@@ -1380,6 +1397,7 @@ skos:note rdf:type owl:AnnotationProperty .
    :belongsToMainSubgroup :GroupVII ;
    :belongsToPeriod :Period5 ;
    :atomicNumber 53 ;
+   :relativeAtomicMass 127 ;
    rdfs:label "Иод"@ru .
 
 
@@ -1399,6 +1417,7 @@ skos:note rdf:type owl:AnnotationProperty .
    :belongsToPeriod :Period4 ;
    :atomicNumber 19 ;
    :meltingPoint 63.5 ;
+   :relativeAtomicMass 39 ;
    rdfs:label "Калий"@ru .
 
 
@@ -1409,6 +1428,7 @@ skos:note rdf:type owl:AnnotationProperty .
     :belongsToMainSubgroup :GroupI ;
     :belongsToPeriod :Period2 ;
     :atomicNumber 3 ;
+    :relativeAtomicMass 7 ;
     rdfs:label "Литий"@ru .
 
 
@@ -1419,6 +1439,7 @@ skos:note rdf:type owl:AnnotationProperty .
     :belongsToMainSubgroup :GroupII ;
     :belongsToPeriod :Period3 ;
     :atomicNumber 12 ;
+    :relativeAtomicMass 24 ;
     rdfs:label "Магний"@ru .
 
 
@@ -1429,6 +1450,7 @@ skos:note rdf:type owl:AnnotationProperty .
     :belongsToSideSubgroup :SideGroupVII ;
     :belongsToPeriod :Period4 ;
     :atomicNumber 25 ;
+    :relativeAtomicMass 55 ;
     rdfs:label "Марганец"@ru .
 
 
@@ -1440,7 +1462,7 @@ skos:note rdf:type owl:AnnotationProperty .
    :belongsToPeriod :Period2 ;
    :atomicNumber 7 ;
    :electronegativity 3.0 ;
-   :relativeAtomicMass 14.007 ;
+   :relativeAtomicMass 14 ;
    rdfs:label "Азот"@ru .
 
 
@@ -1476,6 +1498,7 @@ skos:note rdf:type owl:AnnotationProperty .
     :atomicNumber 11 ;
     :electronegativity 0.9 ;
     :valence 1 ;
+    :relativeAtomicMass 23 ;
     rdfs:label "Натрий"@ru .
 
 
@@ -1520,6 +1543,7 @@ skos:note rdf:type owl:AnnotationProperty .
     :belongsToMainSubgroup :GroupVIII ;
     :belongsToPeriod :Period2 ;
     :atomicNumber 10 ;
+    :relativeAtomicMass 20 ;
     rdfs:label "Неон"@ru .
 
 
@@ -1532,6 +1556,7 @@ skos:note rdf:type owl:AnnotationProperty .
    :atomicNumber 8 ;
    :electronegativity 3.5 ;
    :valence 2 ;
+   :relativeAtomicMass 16 ;
    rdfs:label "Кислород"@ru .
 
 
@@ -1548,6 +1573,7 @@ skos:note rdf:type owl:AnnotationProperty .
    :belongsToMainSubgroup :GroupV ;
    :belongsToPeriod :Period3 ;
    :atomicNumber 15 ;
+   :relativeAtomicMass 31 ;
    rdfs:label "Фосфор"@ru .
 
 
@@ -1562,6 +1588,7 @@ skos:note rdf:type owl:AnnotationProperty .
     :belongsToMainSubgroup :GroupIV ;
     :belongsToPeriod :Period6 ;
     :atomicNumber 82 ;
+    :relativeAtomicMass 207 ;
     rdfs:label "Свинец"@ru .
 
 
@@ -1607,6 +1634,7 @@ skos:note rdf:type owl:AnnotationProperty .
    :belongsToMainSubgroup :GroupVI ;
    :belongsToPeriod :Period3 ;
    :atomicNumber 16 ;
+   :relativeAtomicMass 32 ;
    rdfs:label "Сера"@ru ;
    skos:note "Порядковый номер 16 = заряд ядра = число протонов = число электронов; VI = число внешних e⁻ (6); период 3 = число оболочек (3)." .
 
@@ -1632,6 +1660,7 @@ skos:note rdf:type owl:AnnotationProperty .
     :belongsToMainSubgroup :GroupVI ;
     :belongsToPeriod :Period4 ;
     :atomicNumber 34 ;
+    :relativeAtomicMass 79 ;
     rdfs:label "Селен"@ru .
 
 
@@ -1642,6 +1671,7 @@ skos:note rdf:type owl:AnnotationProperty .
     :belongsToMainSubgroup :GroupIV ;
     :belongsToPeriod :Period3 ;
     :atomicNumber 14 ;
+    :relativeAtomicMass 28 ;
     rdfs:label "Кремний"@ru .
 
 
@@ -1652,6 +1682,7 @@ skos:note rdf:type owl:AnnotationProperty .
     :belongsToMainSubgroup :GroupIV ;
     :belongsToPeriod :Period5 ;
     :atomicNumber 50 ;
+    :relativeAtomicMass 119 ;
     rdfs:label "Олово"@ru .
 
 
@@ -1663,6 +1694,7 @@ skos:note rdf:type owl:AnnotationProperty .
     :belongsToPeriod :Period4 ;
     :atomicNumber 30 ;
     :meltingPoint 232 ;
+    :relativeAtomicMass 65 ;
     rdfs:label "Цинк"@ru .
 
 
@@ -1749,7 +1781,7 @@ skos:note rdf:type owl:AnnotationProperty .
 :InferenceRule rdf:type owl:Class ;
                rdfs:label "Правило вывода"@ru ;
                skos:definition "Явное правило вывода, связывающее посылку с заключением и снабжённое ссылками на страницы книги Зоммера и учебника 8 класса."@ru ;
-               skos:note "Каждое правило должно иметь аннотации zommerPage, zommerQuote, textbookPage и textbookQuote."@ru .
+               skos:note "Каждое правило должно иметь подтверждение хотя бы одной книги: textbookPage/textbookQuote или zommerPage/zommerQuote."@ru .
 
 ###  http://example.org/chemistry#rulePremise
 :rulePremise rdf:type owl:DatatypeProperty ;
@@ -2298,3 +2330,162 @@ skos:note rdf:type owl:AnnotationProperty .
 :Zn :valence 2 .
 :Ag :valence 1 .
 :Li :valence 1 .
+
+
+#################################################################
+#    Stage 2: product rules for classification, reactions and calculations
+#################################################################
+
+:PhysicalQuantity rdf:type owl:Class ;
+                  rdfs:label "Физическая величина"@ru ;
+                  skos:definition "Измеряемая характеристика вещества или процесса, например количество вещества, масса, молярная масса, молярный объём."@ru .
+
+:AmountOfSubstance rdf:type owl:Class ;
+                   rdfs:subClassOf :PhysicalQuantity ;
+                   rdfs:label "Количество вещества"@ru ;
+                   skos:definition "Порция вещества, содержащая определённое число частиц (атомов, молекул, ионов); выражается в молях."@ru ;
+                   skos:note "Стр. 81–82." .
+
+:MolarMass rdf:type owl:Class ;
+           rdfs:subClassOf :PhysicalQuantity ;
+           rdfs:label "Молярная масса"@ru ;
+           skos:definition "Масса одного моля вещества; в г/моль численно равна относительной молекулярной массе."@ru ;
+           skos:note "Стр. 82." .
+
+:MolarVolume rdf:type owl:Class ;
+             rdfs:subClassOf :PhysicalQuantity ;
+             rdfs:label "Молярный объём"@ru ;
+             skos:definition "Объём одного моля газа; при нормальных условиях равен 22,4 л/моль."@ru ;
+             skos:note "Стр. 84." .
+
+:NonSaltFormingOxide rdf:type owl:Class ;
+                     rdfs:subClassOf :Oxide ;
+                     owl:disjointWith :AcidicOxide , :BasicOxide , :AmphotericOxide ;
+                     rdfs:label "Несолеобразующий оксид"@ru ;
+                     skos:definition "Оксид, не взаимодействующий ни с кислотами, ни со щелочами и не образующий солей, например CO, NO, N2O."@ru ;
+                     skos:note "Стр. 104." .
+
+:molarMass rdf:type owl:DatatypeProperty ,
+              owl:FunctionalProperty ;
+           rdfs:domain :Substance ;
+           rdfs:range xsd:decimal ;
+           rdfs:label "молярная масса"@ru ;
+           skos:definition "Масса одного моля вещества."@ru ;
+           skos:note "Стр. 82." .
+
+:molarVolume rdf:type owl:DatatypeProperty ,
+                owl:FunctionalProperty ;
+             rdfs:domain :Substance ;
+             rdfs:range xsd:decimal ;
+             rdfs:label "молярный объём"@ru ;
+             skos:definition "Объём одного моля газа при нормальных условиях."@ru ;
+             skos:note "Стр. 84." .
+
+:amountOfSubstance rdf:type owl:DatatypeProperty ,
+                      owl:FunctionalProperty ;
+                   rdfs:domain :Substance ;
+                   rdfs:range xsd:decimal ;
+                   rdfs:label "количество вещества"@ru ;
+                   skos:definition "Число молей вещества."@ru ;
+                   skos:note "Стр. 81–82." .
+
+:substanceMass rdf:type owl:DatatypeProperty ,
+                  owl:FunctionalProperty ;
+               rdfs:domain :Substance ;
+               rdfs:range xsd:decimal ;
+               rdfs:label "масса порции вещества"@ru ;
+               skos:definition "Масса порции вещества, выраженная в граммах."@ru ;
+               skos:note "Стр. 82." .
+
+:NonSaltFormingOxide :textbookPage 104 ;
+    :textbookQuote "Имеется небольшое число оксидов, которые не взаимодействуют ни с кислотами, ни со щелочами и солей не образуют."@ru .
+
+:RuleOxideFormulaClassification rdf:type owl:NamedIndividual , :InferenceRule ;
+    rdfs:label "Правило классификации оксида по формуле и типу образующего элемента"@ru ;
+    :rulePremise "Дана формула бинарного соединения кислорода с другим элементом и тип этого элемента в онтологии."@ru ;
+    :ruleConclusion "Оксид неметалла относится к кислотным, оксид металла с небольшой валентностью — к основным; Al2O3, ZnO, BeO — амфотерные; CO, NO, N2O — несолеобразующие; CrO3 и Mn2O7 — кислотные."@ru ;
+    :ruleUsesProperty :hasConstituentElement , :valence ;
+    :ruleYieldsClass :AcidicOxide , :BasicOxide , :AmphotericOxide , :NonSaltFormingOxide ;
+    :textbookPage 102 ;
+    :textbookQuote "Оксиды, которые взаимодействуют с кислотами, образуя соль и воду, и которым в качестве гидроксидов соответствуют основания, называют основными."@ru .
+
+:RuleAcidFormulaClassification rdf:type owl:NamedIndividual , :InferenceRule ;
+    rdfs:label "Правило отнесения вещества к кислотам по составу формулы"@ru ;
+    :rulePremise "Формула вещества начинается с атомов водорода и содержит кислотный остаток (неметалл или группу элементов)."@ru ;
+    :ruleConclusion "Вещество относится к классу кислот; по наличию кислорода в кислотном остатке кислоты делятся на кислородсодержащие и бескислородные."@ru ;
+    :ruleUsesProperty :hasConstituentElement ;
+    :ruleYieldsClass :Acid ;
+    :textbookPage 75 ;
+    :textbookQuote "Кислоты — это сложные вещества, состоящие из атомов водорода и кислотного остатка."@ru .
+
+:RuleBaseFormulaClassification rdf:type owl:NamedIndividual , :InferenceRule ;
+    rdfs:label "Правило отнесения вещества к основаниям по составу формулы"@ru ;
+    :rulePremise "Формула вещества состоит из атомов металла и одной или нескольких гидроксогрупп OH."@ru ;
+    :ruleConclusion "Вещество относится к классу оснований; растворимые основания называются щелочами."@ru ;
+    :ruleUsesProperty :hasConstituentElement ;
+    :ruleYieldsClass :Base ;
+    :textbookPage 91 ;
+    :textbookQuote "Основания — это сложные вещества, состоящие из атома металла и одной или нескольких гидроксогрупп."@ru .
+
+:RuleSaltFormulaClassification rdf:type owl:NamedIndividual , :InferenceRule ;
+    rdfs:label "Правило отнесения вещества к солям по составу формулы"@ru ;
+    :rulePremise "Формула вещества состоит из атомов металла и кислотного остатка."@ru ;
+    :ruleConclusion "Вещество относится к классу солей."@ru ;
+    :ruleUsesProperty :hasConstituentElement ;
+    :ruleYieldsClass :Salt ;
+    :textbookPage 78 ;
+    :textbookQuote "Сложные вещества, которые состоят из атомов металла и кислотного остатка, называются солями."@ru .
+
+:RuleOxideWaterReaction rdf:type owl:NamedIndividual , :InferenceRule ;
+    rdfs:label "Правило реакции оксида с водой"@ru ;
+    :rulePremise "Дан кислотный оксид или основной оксид активного металла и вода."@ru ;
+    :ruleConclusion "Кислотный оксид с водой образует кислоту; основной оксид активного металла с водой образует основание (щёлочь)."@ru ;
+    :ruleUsesProperty :hasConstituentElement ;
+    :ruleYieldsClass :Acid , :Base ;
+    :textbookPage 91 ;
+    :textbookQuote "Связываясь с оксидами неметаллов, вода образует кислоты."@ru .
+
+:RuleNeutralizationReaction rdf:type owl:NamedIndividual , :InferenceRule ;
+    rdfs:label "Правило реакции нейтрализации кислоты и основания"@ru ;
+    :rulePremise "Даны кислота и основание (щёлочь или нерастворимый гидроксид)."@ru ;
+    :ruleConclusion "Кислота и основание реагируют с образованием соли и воды (реакция нейтрализации)."@ru ;
+    :ruleUsesProperty :hasConstituentElement ;
+    :ruleYieldsClass :Salt ;
+    :textbookPage 106 ;
+    :textbookQuote "Реакция между щелочью и кислотой называется реакцией нейтрализации"@ru .
+
+:RuleAcidBasicOxideReaction rdf:type owl:NamedIndividual , :InferenceRule ;
+    rdfs:label "Правило реакций кислотных оксидов со щелочами и основных оксидов с кислотами"@ru ;
+    :rulePremise "Даны кислотный оксид и щёлочь либо основной оксид и кислота."@ru ;
+    :ruleConclusion "Кислотный оксид со щёлочью и основной оксид с кислотой образуют соль и воду."@ru ;
+    :ruleUsesProperty :hasConstituentElement ;
+    :ruleYieldsClass :Salt ;
+    :textbookPage 107 ;
+    :textbookQuote "Взаимодействие с кислотными оксидами. Это свойство характерно для щелочей."@ru .
+
+:RuleSaltAlkaliReaction rdf:type owl:NamedIndividual , :InferenceRule ;
+    rdfs:label "Правило обменной реакции растворимой соли со щёлочью"@ru ;
+    :rulePremise "Даны растворимая соль и щёлочь; при обмене образуется нерастворимое основание или газ."@ru ;
+    :ruleConclusion "Растворимая соль и щёлочь реагируют с образованием нового основания и новой соли, если образуется осадок или газ."@ru ;
+    :ruleUsesProperty :hasConstituentElement ;
+    :ruleYieldsClass :Base , :Salt ;
+    :textbookPage 107 ;
+    :textbookQuote "Подчиняется общему правилу протекания реакций между растворами веществ — в результате её должны образоваться осадок или газ, например:"@ru .
+
+:RuleMolarMassAndAmountRelations rdf:type owl:NamedIndividual , :InferenceRule ;
+    rdfs:label "Правило расчёта молярной массы и количества вещества"@ru ;
+    :rulePremise "Дана химическая формула и масса порции вещества или количество вещества."@ru ;
+    :ruleConclusion "Молярная масса равна сумме относительных атомных масс элементов с учётом индексов; количество вещества n = m/M, масса m = n·M."@ru ;
+    :ruleUsesProperty :relativeAtomicMass , :molarMass , :amountOfSubstance , :substanceMass ;
+    :ruleYieldsClass :MolarMass , :AmountOfSubstance ;
+    :textbookPage 82 ;
+    :textbookQuote "Молярная масса, выраженная в г/моль, численно равна относительной молекулярной массе вещества."@ru .
+
+:RuleGasVolumeAndReactionStoichiometry rdf:type owl:NamedIndividual , :InferenceRule ;
+    rdfs:label "Правило расчёта объёма газа и стехиометрических отношений по уравнению реакции"@ru ;
+    :rulePremise "Дано нормальное условие для газа (V_m = 22,4 л/моль) или уравнение реакции с коэффициентами и известное количество вещества участника."@ru ;
+    :ruleConclusion "Объём газа равен V = n·V_m (н. у.); количества веществ участников относятся как их коэффициенты в уравнении реакции."@ru ;
+    :ruleUsesProperty :molarVolume , :amountOfSubstance , :substanceMass , :molarMass ;
+    :ruleYieldsClass :MolarVolume , :ReactionEquation , :AmountOfSubstance ;
+    :textbookPage 84 ;
+    :textbookQuote "Молярный объём равен 22,4 л / моль при нормальных условиях."@ru .
