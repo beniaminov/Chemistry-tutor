@@ -53,10 +53,19 @@ class DerivationContractTests(unittest.TestCase):
                     ),
                 ),
                 derivation.make_step(
+                    "quote",
+                    "Цитата книги Зоммера подтверждает факт.",
+                    derivation.zommer_source(
+                        28,
+                        "Атомы — частицы, из которых построены молекулы.",
+                        chunk_id="ontology:Atom:zommer",
+                    ),
+                ),
+                derivation.make_step(
                     "conclusion",
                     "Атом — электронейтральная частица.",
-                    derivation.derivation_source([1]),
-                    premises=[1],
+                    derivation.derivation_source([1, 2]),
+                    premises=[1, 2],
                 ),
             ],
             reason="Проверка контракта.",
@@ -68,6 +77,7 @@ class DerivationContractTests(unittest.TestCase):
         self.assertIn("Обоснование ответа", rendered)
         self.assertIn("доказано", rendered)
         self.assertIn("учебник, с. 133", rendered)
+        self.assertIn("Зоммер, с. 28", rendered)
         self.assertIn("Цитата учебника", rendered)
 
     def test_validate_rejects_missing_source_and_invalid_premises(self):
@@ -77,7 +87,14 @@ class DerivationContractTests(unittest.TestCase):
                 derivation.make_step(
                     "ontology",
                     "Факт онтологии.",
-                    derivation.ontology_source(ATOM_URI, label="Атом"),
+                    derivation.ontology_source(
+                        ATOM_URI,
+                        label="Атом",
+                        textbook_page=133,
+                        textbook_quote=ATOM_DEFINITION,
+                        zommer_page=28,
+                        zommer_quote="Атомы — частицы, из которых построены молекулы.",
+                    ),
                 ),
                 derivation.make_step(
                     "conclusion",
@@ -113,6 +130,69 @@ class DerivationContractTests(unittest.TestCase):
                 for error in derivation.validate_derivation(missing_conclusion)
             )
         )
+
+    def test_proven_derivation_requires_both_books(self):
+        textbook_only = [
+            derivation.make_step(
+                "quote",
+                "Только учебник.",
+                derivation.textbook_source(133, ATOM_DEFINITION, chunk_id="wiki:atom"),
+            ),
+            derivation.make_step(
+                "conclusion",
+                "Вывод.",
+                derivation.derivation_source([1]),
+                premises=[1],
+            ),
+        ]
+        with self.assertRaises(derivation.DerivationValidationError) as textbook_ctx:
+            derivation.build_derivation("unit_test", textbook_only)
+        self.assertIn("Zommer", str(textbook_ctx.exception))
+
+        zommer_only = [
+            derivation.make_step(
+                "quote",
+                "Только Зоммер.",
+                derivation.zommer_source(28, "Атомы — частицы."),
+            ),
+            derivation.make_step(
+                "conclusion",
+                "Вывод.",
+                derivation.derivation_source([1]),
+                premises=[1],
+            ),
+        ]
+        with self.assertRaises(derivation.DerivationValidationError) as zommer_ctx:
+            derivation.build_derivation("unit_test", zommer_only)
+        self.assertIn("textbook", str(zommer_ctx.exception))
+
+        both = derivation.build_derivation(
+            "unit_test",
+            [
+                both_step
+                for both_step in [
+                    derivation.make_step(
+                        "quote",
+                        "Учебник.",
+                        derivation.textbook_source(
+                            133, ATOM_DEFINITION, chunk_id="wiki:atom"
+                        ),
+                    ),
+                    derivation.make_step(
+                        "quote",
+                        "Зоммер.",
+                        derivation.zommer_source(28, "Атомы — частицы."),
+                    ),
+                    derivation.make_step(
+                        "conclusion",
+                        "Вывод.",
+                        derivation.derivation_source([1, 2]),
+                        premises=[1, 2],
+                    ),
+                ]
+            ],
+        )
+        self.assertEqual(derivation.validate_derivation(both), [])
 
     def test_proven_derivation_rejects_hypotheses(self):
         with self.assertRaises(derivation.DerivationValidationError):
@@ -178,7 +258,12 @@ class FastPathRouterTests(unittest.TestCase):
         self.assertEqual(quote_source["type"], "textbook")
         self.assertEqual(quote_source["page"], 51)
         self.assertIn("card_id", quote_source)
-        self.assertEqual(derivation_obj["steps"][1]["source"]["type"], "rule")
+        rule_source = derivation_obj["steps"][1]["source"]
+        self.assertEqual(rule_source["type"], "rule")
+        self.assertEqual(rule_source["textbook_page"], 51)
+        self.assertEqual(rule_source["zommer_page"], 24)
+        self.assertTrue(rule_source["zommer_quote"])
+        self.assertEqual(result["zommer_pages"], [24])
         self.assertEqual(
             derivation_obj["steps"][2]["source"]["type"], "computation"
         )
@@ -208,6 +293,15 @@ class FastPathRouterTests(unittest.TestCase):
         self.assertEqual(quote_source["type"], "textbook")
         self.assertEqual(quote_source["page"], 133)
         self.assertTrue(quote_source["quote"])
+        self.assertIn(28, result["zommer_pages"])
+        self.assertTrue(
+            any(
+                step["kind"] == "quote"
+                and step["source"]["type"] == "zommer"
+                and step["source"]["page"] == 28
+                for step in derivation_obj["steps"]
+            )
+        )
 
     def test_verified_question_answer_fast_path(self):
         result = fast_path.try_fast_answer(
@@ -220,11 +314,15 @@ class FastPathRouterTests(unittest.TestCase):
         derivation_obj = self.assert_proven(result)
         self.assertEqual(
             [step["kind"] for step in derivation_obj["steps"]],
-            ["quote", "conclusion"],
+            ["quote", "quote", "quote", "rule", "conclusion"],
         )
         self.assertEqual(
             derivation_obj["steps"][0]["source"]["type"], "textbook"
         )
+        self.assertEqual(result["zommer_pages"], [24])
+        rule_source = derivation_obj["steps"][3]["source"]
+        self.assertEqual(rule_source["type"], "rule")
+        self.assertEqual(rule_source["zommer_page"], 24)
 
     def test_ontology_classification_with_subclass_chain(self):
         result = fast_path.try_fast_answer("К какому классу относится H2SO4?")
@@ -232,10 +330,22 @@ class FastPathRouterTests(unittest.TestCase):
         self.assertIn("Кислота", result["answer"])
         self.assertIn(H2SO4_URI, result["ontology_uris"])
         derivation_obj = self.assert_proven(result)
-        ontology_steps = derivation_obj["steps"][:-1]
+        pre_steps = derivation_obj["steps"][:-1]
+        ontology_steps = [
+            step for step in pre_steps if step["kind"] == "ontology"
+        ]
         self.assertTrue(ontology_steps)
         self.assertTrue(
-            all(step["kind"] == "ontology" for step in ontology_steps)
+            any(
+                step["kind"] == "quote" and step["source"]["type"] == "textbook"
+                for step in pre_steps
+            )
+        )
+        self.assertTrue(
+            any(
+                step["kind"] == "quote" and step["source"]["type"] == "zommer"
+                for step in pre_steps
+            )
         )
         self.assertEqual(ontology_steps[0]["source"]["predicate"], "rdf:type")
         self.assertTrue(
@@ -270,12 +380,21 @@ class FastPathRouterTests(unittest.TestCase):
         for element in ("Водород", "Кислород", "Сера"):
             self.assertIn(element, composition["answer"])
         composition_derivation = self.assert_proven(composition)
-        composition_steps = composition_derivation["steps"][:-1]
+        pre_steps = composition_derivation["steps"][:-1]
+        composition_steps = [
+            step
+            for step in pre_steps
+            if step["kind"] == "ontology"
+            and step["source"].get("predicate") == "hasConstituentElement"
+        ]
         self.assertEqual(len(composition_steps), 3)
+        self.assertEqual(
+            sum(1 for step in pre_steps if step["kind"] == "quote"), 2
+        )
         self.assertTrue(
-            all(
-                step["source"]["predicate"] == "hasConstituentElement"
-                for step in composition_steps
+            any(
+                step["kind"] == "quote" and step["source"]["type"] == "zommer"
+                for step in pre_steps
             )
         )
 
@@ -321,11 +440,85 @@ class FastPathRouterTests(unittest.TestCase):
         for question in (
             "Что такое абракадабра?",
             "К какому классу относится SO3?",
-            "Какова валентность кислорода в воде?",
+            "Какова валентность кислорода в H2SO4?",
             "Опишите строение атома.",
         ):
             with self.subTest(question=question):
                 self.assertIsNone(fast_path.try_fast_answer(question))
+
+
+    def test_rule_fast_paths_for_bond_type_and_oxidation_state(self):
+        bond = fast_path.try_fast_answer("Какой тип химической связи в NaCl?")
+        self.assertIsNotNone(bond)
+        self.assertIn("Ионная связь", bond["answer"])
+        self.assertIn("2,1", bond["answer"])
+        self.assertEqual(bond["zommer_pages"], [57])
+        bond_derivation = self.assert_proven(bond)
+        self.assertEqual(bond_derivation["engine"], "rule_fast_path")
+        self.assertTrue(
+            any(step["kind"] == "rule" for step in bond_derivation["steps"])
+        )
+        self.assertTrue(
+            any(
+                step["kind"] == "computation"
+                for step in bond_derivation["steps"]
+            )
+        )
+        covalent = fast_path.try_fast_answer("Какой тип химической связи в HCl?")
+        self.assertIsNotNone(covalent)
+        self.assertIn("Атомная (ковалентная) связь", covalent["answer"])
+
+        oxidation = fast_path.try_fast_answer(
+            "Определите степень окисления серы в H2SO4"
+        )
+        self.assertIsNotNone(oxidation)
+        self.assertIn("+6", oxidation["answer"])
+        self.assertEqual(oxidation["zommer_pages"], [60])
+        self.assert_proven(oxidation)
+
+        nitrogen = fast_path.try_fast_answer(
+            "Какова степень окисления азота в HNO3?"
+        )
+        self.assertIsNotNone(nitrogen)
+        self.assertIn("+5", nitrogen["answer"])
+        self.assert_proven(nitrogen)
+
+    def test_rule_fast_paths_for_valence_and_ion_charge(self):
+        valence = fast_path.try_fast_answer(
+            "Какова валентность кислорода в воде?"
+        )
+        self.assertIsNotNone(valence)
+        self.assertIn("равна 2", valence["answer"])
+        self.assertEqual(valence["zommer_pages"], [59])
+        valence_derivation = self.assert_proven(valence)
+        self.assertTrue(
+            any(
+                step["kind"] == "computation"
+                and "v(O) = 2" in step["statement"]
+                for step in valence_derivation["steps"]
+            )
+        )
+        sulfur = fast_path.try_fast_answer("Какова валентность серы в SO3?")
+        self.assertIsNotNone(sulfur)
+        self.assertIn("равна 6", sulfur["answer"])
+        self.assert_proven(sulfur)
+
+        sodium = fast_path.try_fast_answer("Какой заряд иона натрия?")
+        self.assertIsNotNone(sodium)
+        self.assertIn("+1", sodium["answer"])
+        self.assertIn("(Na+)", sodium["answer"])
+        self.assertEqual(sodium["zommer_pages"], [60])
+        self.assert_proven(sodium)
+        chlorine = fast_path.try_fast_answer("Заряд иона хлора?")
+        self.assertIsNotNone(chlorine)
+        self.assertIn("−1", chlorine["answer"])
+        self.assertIn("(Cl−)", chlorine["answer"])
+        self.assert_proven(chlorine)
+        calcium = fast_path.try_fast_answer("Заряд иона кальция?")
+        self.assertIsNotNone(calcium)
+        self.assertIn("+2", calcium["answer"])
+        self.assertIn("(Ca2+)", calcium["answer"])
+        self.assert_proven(calcium)
 
 
 class FastPathWebTests(unittest.TestCase):
@@ -362,6 +555,13 @@ class FastPathWebTests(unittest.TestCase):
         self.assertEqual(result["llm_backend"], "none")
         self.assertFalse(result["fallback"])
         self.assertEqual(result["sources"][0]["page"], 133)
+        self.assertEqual(result["sources"][0]["source_type"], "textbook")
+        self.assertTrue(
+            any(
+                item["source_type"] == "zommer" and item["page"] == 28
+                for item in result["sources"]
+            )
+        )
         self.assertEqual(result["related_quotes"], [])
         self.assertIsInstance(result["elapsed_seconds"], float)
         self.assertGreaterEqual(result["elapsed_seconds"], 0.0)
@@ -376,6 +576,13 @@ class FastPathWebTests(unittest.TestCase):
         self.assertEqual(
             enriched["sources"][0]["url"], "/textbook/page/133"
         )
+        self.assertTrue(
+            any(
+                item["url"] == "/zommer/page/28"
+                for item in enriched["sources"]
+            )
+        )
+        self.assertEqual(enriched["zommer_page_links"][0]["url"], "/zommer/page/28")
         self.assertEqual(enriched["derivation"]["status"], "proven")
 
     def test_web_falls_back_to_rag_when_fast_path_raises(self):

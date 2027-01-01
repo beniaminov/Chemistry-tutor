@@ -488,6 +488,32 @@ class OntologyAdminTests(unittest.TestCase):
         self.assertEqual(details["uri"], ATOM_URI)
         self.assertTrue(details["relations"])
         self.assertTrue(any(rel["direction"] in {"in", "out"} for rel in details["relations"]))
+        self.assertEqual(details["textbook_page"], 133)
+        self.assertEqual(details["zommer_page"], 28)
+        self.assertTrue(details["textbook_quote"])
+        self.assertTrue(details["zommer_quote"])
+        self.assertFalse(details["is_rule"])
+
+    def test_inference_rules_reference_both_books(self):
+        ontology_module.clear_cache()
+        index = ontology_module.load_ontology(self.ttl_path)
+        metadata = ontology_module.ontology_metadata(self.ttl_path)
+        self.assertEqual(metadata["rule_count"], 5)
+        self.assertEqual(metadata["problems"], [])
+        self.assertEqual(len(index.rules), 5)
+        for rule in index.rules:
+            entry = index.by_uri[rule.uri]
+            self.assertTrue(entry.is_rule)
+            self.assertTrue(entry.textbook_page and entry.textbook_quote)
+            self.assertTrue(entry.zommer_page and entry.zommer_quote)
+            self.assertTrue(rule.rule_premise)
+            self.assertTrue(rule.rule_conclusion)
+            details = ontology_module.entry_details(rule.uri, self.ttl_path)
+            self.assertTrue(details["is_rule"])
+            self.assertEqual(details["textbook_page"], entry.textbook_page)
+            self.assertEqual(details["zommer_page"], entry.zommer_page)
+            self.assertTrue(details["rule_uses_property"])
+            self.assertTrue(details["rule_yields_class"])
 
 
 class AuthTests(unittest.TestCase):
@@ -1432,6 +1458,7 @@ class WebStage5Tests(unittest.TestCase):
                 )
                 app_js = client.get("/static/app.js").text
                 self.assertIn("/textbook/page/", app_js)
+                self.assertIn("/zommer/page/", app_js)
                 self.assertIn("/ontology?uri=", app_js)
                 chat_html = client.get("/").text
                 self.assertIn("answer-short-block", chat_html)
@@ -1447,6 +1474,7 @@ class WebStage5Tests(unittest.TestCase):
 
     def test_enrich_answer_links_adds_related_quotes_and_filters_ontology(self):
         ontology = ontology_module.load_ontology()
+        zommer_quote = "Атомы — частицы, из которых построены молекулы."
         enriched = web_app.enrich_answer_links(
             {
                 "status": "answered",
@@ -1455,6 +1483,8 @@ class WebStage5Tests(unittest.TestCase):
                 "explanation": "",
                 "pages": [133],
                 "quotes": [{"text": ATOM_QUOTE, "page": 133}],
+                "zommer_quotes": [{"text": zommer_quote, "page": 28}],
+                "zommer_pages": [28],
                 "related_quotes": [{"text": MOLECULE_QUOTE, "page": 33}],
                 "ontology_uris": [ATOM_URI],
                 "formatted": ATOM_QUOTE,
@@ -1467,7 +1497,31 @@ class WebStage5Tests(unittest.TestCase):
             "/textbook/page/133",
         )
         self.assertEqual(
+            enriched["statements"][0]["page_links"][0]["label"], "с. 133"
+        )
+        self.assertEqual(
             enriched["statements"][0]["ontology_links"][0]["uri"], ATOM_URI
+        )
+        self.assertEqual(
+            enriched["statements"][1]["source_type"], "zommer"
+        )
+        self.assertEqual(
+            enriched["statements"][1]["page_links"][0]["url"],
+            "/zommer/page/28",
+        )
+        self.assertEqual(
+            enriched["zommer_quotes"][0]["url"], "/zommer/page/28"
+        )
+        self.assertEqual(
+            enriched["zommer_page_links"],
+            [{"page": 28, "url": "/zommer/page/28", "label": "с. 28"}],
+        )
+        self.assertTrue(
+            any(
+                item["source_type"] == "zommer"
+                and item["url"] == "/zommer/page/28"
+                for item in enriched["sources"]
+            )
         )
         self.assertEqual(
             enriched["related_quotes"][0]["url"], "/textbook/page/33"
@@ -1491,6 +1545,68 @@ class WebStage5Tests(unittest.TestCase):
         self.assertEqual(
             filtered["statements"][0]["ontology_links"], []
         )
+
+    def test_zommer_page_route_mapping_and_rule_ontology_page(self):
+        import pymupdf
+
+        zommer_pdf = self.dir / "zommer.pdf"
+        doc = pymupdf.open()
+        for _ in range(32):
+            doc.new_page()
+        doc.save(str(zommer_pdf))
+        doc.close()
+        original_zommer = self.config.zommer_pdf
+        self.config.zommer_pdf = zommer_pdf
+        try:
+            with self.client() as client:
+                response = client.get("/zommer/page/1")
+                self.assertEqual(response.status_code, 200)
+                self.assertIn("Книга Зоммера, страница 1", response.text)
+                self.assertIn("PDF-страница 1", response.text)
+                self.assertIn("/zommer/page/1.png", response.text)
+                self.assertIn("/zommer/page/2", response.text)
+
+                response = client.get("/zommer/page/7")
+                self.assertEqual(response.status_code, 200)
+                self.assertIn("PDF-страница 7", response.text)
+                self.assertIn('href="/zommer/page/9"', response.text)
+
+                self.assertEqual(client.get("/zommer/page/8").status_code, 404)
+
+                response = client.get("/zommer/page/9")
+                self.assertEqual(response.status_code, 200)
+                self.assertIn("PDF-страница 8", response.text)
+                self.assertIn('href="/zommer/page/7"', response.text)
+
+                response = client.get("/zommer/page/28")
+                self.assertEqual(response.status_code, 200)
+                self.assertIn("PDF-страница 27", response.text)
+                self.assertIn("/zommer/page/28.png", response.text)
+
+                image_response = client.get("/zommer/page/28.png")
+                self.assertEqual(image_response.status_code, 200)
+                self.assertEqual(
+                    image_response.headers["content-type"], "image/png"
+                )
+                self.assertTrue(image_response.content.startswith(b"\x89PNG"))
+                self.assertEqual(client.get("/zommer/page/34").status_code, 404)
+
+                rule_uri = (
+                    "http://example.org/chemistry#"
+                    "RuleElectronegativityBondType"
+                )
+                response = client.get("/ontology", params={"uri": rule_uri})
+                self.assertEqual(response.status_code, 200)
+                self.assertIn("Правило вывода", response.text)
+                self.assertIn("Посылка", response.text)
+                self.assertIn("Δχ", response.text)
+                self.assertIn("/zommer/page/57", response.text)
+                self.assertIn("/textbook/page/158", response.text)
+                self.assertIn(
+                    "http://example.org/chemistry#AtomicBond", response.text
+                )
+        finally:
+            self.config.zommer_pdf = original_zommer
 
     def test_admin_llm_rbac_csrf_and_masked_key(self):
         import scripts.external_llm as external_llm

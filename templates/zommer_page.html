@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Зоммер, страница {{ page }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Книга Зоммера, страница {{ page }}</h1>
+  <p class="muted">Показана печатная страница {{ page }} (PDF-страница {{ pdf_page }} из {{ page_count }}) книги «Аккумулятор знаний по химии».</p>
+  <nav class="page-nav" aria-label="Навигация по страницам книги Зоммера">
+    {% if prev_page %}<a href="/zommer/page/{{ prev_page }}">← Предыдущая страница</a>{% endif %}
+    <a href="/">К вопросу</a>
+    {% if next_page %}<a href="/zommer/page/{{ next_page }}">Следующая страница →</a>{% endif %}
+  </nav>
+  <figure class="textbook-page">
+    <img src="/zommer/page/{{ page }}.png" alt="Страница {{ page }} книги Зоммера по химии" loading="lazy">
+  </figure>
+</section>
+{% endblock %}

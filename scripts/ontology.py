@@ -39,6 +39,15 @@ class OntologyEntry:
     types: tuple[str, ...]
     alt_labels: tuple[str, ...] = ()
     constituent_elements: tuple[str, ...] = ()
+    zommer_page: int | None = None
+    zommer_quote: str = ""
+    textbook_page: int | None = None
+    textbook_quote: str = ""
+    is_rule: bool = False
+    rule_premise: str = ""
+    rule_conclusion: str = ""
+    rule_uses_property: tuple[str, ...] = ()
+    rule_yields_class: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -102,6 +111,7 @@ class OntologyIndex:
     def __init__(self, entries: list[OntologyEntry]):
         self.entries = entries
         self.by_uri = {entry.uri: entry for entry in entries}
+        self.rules = [entry for entry in entries if entry.is_rule]
         self._aliases: list[tuple[tuple[str, ...], str, OntologyEntry]] = []
         self._compounds_by_elements: dict[frozenset[str], list[OntologyEntry]] = {}
         for entry in entries:
@@ -296,6 +306,22 @@ class OntologyIndex:
         return None
 
 
+def _text_value(graph: Graph, subject, predicate) -> str:
+    value = next(iter(graph.objects(subject, predicate)), None)
+    return str(value).strip() if value is not None else ""
+
+
+def _page_value(graph: Graph, subject, predicate) -> int | None:
+    value = next(iter(graph.objects(subject, predicate)), None)
+    if value is None:
+        return None
+    try:
+        page = int(value)
+    except (TypeError, ValueError):
+        return None
+    return page if page >= 1 else None
+
+
 def clear_cache() -> None:
     _GRAPH_CACHE.clear()
     _INDEX_CACHE.clear()
@@ -380,6 +406,21 @@ def load_ontology(path: str | Path | None = None) -> OntologyIndex:
                 types=types,
                 alt_labels=alt_labels,
                 constituent_elements=constituent_elements,
+                zommer_page=_page_value(graph, subject, CHEM.zommerPage),
+                zommer_quote=_text_value(graph, subject, CHEM.zommerQuote),
+                textbook_page=_page_value(graph, subject, CHEM.textbookPage),
+                textbook_quote=_text_value(graph, subject, CHEM.textbookQuote),
+                is_rule=(subject, RDF.type, CHEM.InferenceRule) in graph,
+                rule_premise=_text_value(graph, subject, CHEM.rulePremise),
+                rule_conclusion=_text_value(graph, subject, CHEM.ruleConclusion),
+                rule_uses_property=tuple(sorted(
+                    str(value) for value in graph.objects(subject, CHEM.ruleUsesProperty)
+                    if isinstance(value, URIRef)
+                )),
+                rule_yields_class=tuple(sorted(
+                    str(value) for value in graph.objects(subject, CHEM.ruleYieldsClass)
+                    if isinstance(value, URIRef)
+                )),
             )
         )
     entries.sort(key=lambda entry: entry.uri)
@@ -418,6 +459,27 @@ def validate_ontology_file(path: str | Path | None = None) -> list[str]:
         uri = str(subject)
         if "#" in uri and not uri.rsplit("#", 1)[-1].strip():
             problems.append(f"Empty local name in URI: {uri}")
+    for subject in sorted(
+        set(graph.subjects(RDF.type, CHEM.InferenceRule)), key=str
+    ):
+        local = str(subject).rsplit("#", 1)[-1]
+        if (subject, RDF.type, OWL.NamedIndividual) not in graph:
+            problems.append(f"Inference rule {local} must be an owl:NamedIndividual.")
+        if not _text_value(graph, subject, CHEM.rulePremise):
+            problems.append(f"Inference rule {local} has no rulePremise.")
+        if not _text_value(graph, subject, CHEM.ruleConclusion):
+            problems.append(f"Inference rule {local} has no ruleConclusion.")
+        for book in ("zommer", "textbook"):
+            page = _page_value(graph, subject, CHEM[f"{book}Page"])
+            quote = _text_value(graph, subject, CHEM[f"{book}Quote"])
+            if page is None:
+                problems.append(f"Inference rule {local} has no valid {book}Page.")
+            if not quote:
+                problems.append(f"Inference rule {local} has no {book}Quote.")
+        if not next(iter(graph.objects(subject, CHEM.ruleUsesProperty)), None):
+            problems.append(f"Inference rule {local} has no ruleUsesProperty.")
+        if not next(iter(graph.objects(subject, CHEM.ruleYieldsClass)), None):
+            problems.append(f"Inference rule {local} has no ruleYieldsClass.")
     return problems
 
 
@@ -458,6 +520,23 @@ def ontology_metadata(path: str | Path | None = None) -> dict:
         "source": first_value(DC.source),
         "comment": first_value(RDFS.comment),
         "note": first_value(SKOS.note),
+        "rules": [
+            {
+                "uri": entry.uri,
+                "local_name": entry.local_name,
+                "label": entry.labels[0] if entry.labels else entry.local_name,
+                "premise": entry.rule_premise,
+                "conclusion": entry.rule_conclusion,
+                "uses_property": list(entry.rule_uses_property),
+                "yields_class": list(entry.rule_yields_class),
+                "zommer_page": entry.zommer_page,
+                "zommer_quote": entry.zommer_quote,
+                "textbook_page": entry.textbook_page,
+                "textbook_quote": entry.textbook_quote,
+            }
+            for entry in index.rules
+        ],
+        "rule_count": len(index.rules),
         "problems": validate_ontology_file(ontology_path),
     }
 
@@ -530,6 +609,15 @@ def entry_details(uri: str, path: str | Path | None = None) -> dict | None:
         "definition": entry.definition,
         "note": entry.note,
         "types": list(entry.types),
+        "zommer_page": entry.zommer_page,
+        "zommer_quote": entry.zommer_quote,
+        "textbook_page": entry.textbook_page,
+        "textbook_quote": entry.textbook_quote,
+        "is_rule": entry.is_rule,
+        "rule_premise": entry.rule_premise,
+        "rule_conclusion": entry.rule_conclusion,
+        "rule_uses_property": list(entry.rule_uses_property),
+        "rule_yields_class": list(entry.rule_yields_class),
         "relations": relations[:120],
         "relations_total": len(relations),
     }

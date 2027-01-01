@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import re
 from collections import deque
+from decimal import Decimal
 from typing import Any, Callable
 
 from rdflib import OWL, RDF, RDFS, URIRef
@@ -25,10 +26,13 @@ from scripts import chemical_reasoning as chemistry
 from scripts import wiki as wiki_module
 from scripts.derivation import (
     build_derivation,
+    computation_source,
     derivation_source,
     make_step,
     ontology_source,
+    rule_source,
     textbook_source,
+    zommer_source,
 )
 from scripts.ontology import (
     CHEM,
@@ -382,6 +386,149 @@ def _valid_ontology_uris(raw: Any, ontology) -> list[str]:
     return result
 
 
+def _entry_source_fields(uri: str, ontology) -> dict | None:
+    """Return annotated page/quote pairs for an ontology resource."""
+    entry = ontology.by_uri.get(uri)
+    if entry is None:
+        return None
+    if not (
+        entry.zommer_page
+        and entry.zommer_quote
+        and entry.textbook_page
+        and entry.textbook_quote
+    ):
+        return None
+    return {
+        "zommer_page": entry.zommer_page,
+        "zommer_quote": entry.zommer_quote,
+        "textbook_page": entry.textbook_page,
+        "textbook_quote": entry.textbook_quote,
+    }
+
+
+def _entry_annotation_kwargs(uri: str, ontology) -> dict:
+    fields = _entry_source_fields(uri, ontology)
+    return fields or {}
+
+
+def _citation_steps(uri: str, ontology, *, context: str = "") -> list[dict]:
+    entry = ontology.by_uri.get(uri)
+    fields = _entry_source_fields(uri, ontology)
+    if entry is None or fields is None:
+        return []
+    label = entry.labels[0] if entry.labels else entry.local_name
+    prefix = f" ({context})" if context else ""
+    local = entry.local_name
+    return [
+        make_step(
+            "quote",
+            (
+                f"Учебник 8 класса, с. {fields['textbook_page']}"
+                f"{prefix} ({label}): «{fields['textbook_quote']}»."
+            ),
+            textbook_source(
+                fields["textbook_page"],
+                fields["textbook_quote"],
+                chunk_id=f"ontology:{local}:textbook",
+            ),
+        ),
+        make_step(
+            "quote",
+            (
+                f"Книга Зоммера, с. {fields['zommer_page']}"
+                f"{prefix} ({label}): «{fields['zommer_quote']}»."
+            ),
+            zommer_source(
+                fields["zommer_page"],
+                fields["zommer_quote"],
+                chunk_id=f"ontology:{local}:zommer",
+            ),
+        ),
+    ]
+
+
+def _rule_evidence_steps(rule_uri: str, ontology) -> list[dict]:
+    """Return both-book quote steps and the explicit ontology rule step."""
+    entry = ontology.by_uri.get(rule_uri)
+    fields = _entry_source_fields(rule_uri, ontology)
+    if entry is None or fields is None:
+        return []
+    label = entry.labels[0] if entry.labels else entry.local_name
+    steps = _citation_steps(rule_uri, ontology, context="правило вывода")
+    steps.append(
+        make_step(
+            "rule",
+            (
+                f"Применяется правило вывода онтологии «{label}»: "
+                f"{entry.rule_premise} → {entry.rule_conclusion}"
+            ),
+            rule_source(
+                entry.local_name,
+                textbook_page=fields["textbook_page"],
+                textbook_quote=fields["textbook_quote"],
+                zommer_page=fields["zommer_page"],
+                zommer_quote=fields["zommer_quote"],
+                chunk_id=f"ontology:{entry.local_name}",
+            ),
+        )
+    )
+    return steps
+
+
+def _rule_uri(local_name: str) -> str:
+    return str(CHEM[local_name])
+
+
+def _first_annotated_uri(uris: list[str], ontology) -> str | None:
+    for uri in uris:
+        if _entry_source_fields(uri, ontology) is not None:
+            return uri
+    return None
+
+
+def _append_evidence_steps(
+    steps: list[dict], uri: str | None, ontology, *, context: str = ""
+) -> bool:
+    if uri is None:
+        return False
+    citation_steps = _citation_steps(uri, ontology, context=context)
+    if not citation_steps:
+        return False
+    steps.extend(citation_steps)
+    return True
+
+
+def _derivation_zommer_quotes(derivation: dict) -> list[dict]:
+    quotes: list[dict] = []
+    seen: set[tuple[int, str]] = set()
+    for step in derivation.get("steps", []) if isinstance(derivation, dict) else []:
+        if not isinstance(step, dict):
+            continue
+        source = step.get("source")
+        if not isinstance(source, dict):
+            continue
+        page = None
+        text = ""
+        if source.get("type") == "zommer":
+            page = source.get("page")
+            text = str(source.get("quote") or "")
+        elif source.get("type") in ("ontology", "rule"):
+            page = source.get("zommer_page")
+            text = str(source.get("zommer_quote") or "")
+        if isinstance(page, int) and not isinstance(page, bool) and text.strip():
+            key = (page, text)
+            if key not in seen:
+                seen.add(key)
+                quotes.append(
+                    {
+                        "page": page,
+                        "text": text,
+                        "source_type": "zommer",
+                    }
+                )
+    return quotes
+
+
 def _finalize_fast(
     question: str,
     *,
@@ -404,6 +551,7 @@ def _finalize_fast(
         and str(quote.get("text", "")).strip()
     ]
     pages = sorted({int(quote["page"]) for quote in clean_quotes})
+    zommer_quotes = _derivation_zommer_quotes(derivation)
     result = {
         "status": "answered",
         "definition": definition,
@@ -412,6 +560,8 @@ def _finalize_fast(
         "pages": pages,
         "quotes": clean_quotes,
         "related_quotes": [],
+        "zommer_quotes": zommer_quotes,
+        "zommer_pages": sorted({item["page"] for item in zommer_quotes}),
         "ontology_uris": list(dict.fromkeys(ontology_uris)),
         "backend": "fast_path",
         "llm_backend": "none",
@@ -528,29 +678,57 @@ def _fast_verified_qa(
         ],
         ontology,
     )
+    evidence_steps: list[dict] = []
+    if (
+        "=" in answer_text
+        or "10-02" in card_id
+        or "уравнен" in normalize_yo(question).lower()
+        or "коэффициент" in question.lower()
+    ):
+        evidence_steps = _rule_evidence_steps(
+            _rule_uri("RuleMassConservation"), ontology
+        )
+    if not evidence_steps:
+        concept_uri = _first_annotated_uri(ontology_uris, ontology)
+        if concept_uri is None:
+            matches = ontology.match_text(
+                f"{question} {answer_text}", max_matches=12
+            )
+            concept_uri = _first_annotated_uri(
+                [match.uri for match in matches], ontology
+            )
+        if concept_uri is not None:
+            evidence_steps = _citation_steps(concept_uri, ontology)
+    if not evidence_steps:
+        return None
+    steps = [
+        make_step(
+            "quote",
+            (
+                f"Проверенная карточка Wiki «{title}» содержит ответ "
+                "на вопрос учебника, подтверждённый цитатой."
+            ),
+            textbook_source(
+                page,
+                quote_text,
+                chunk_id=f"wiki:{card_id}",
+                card_id=card_id,
+            ),
+        ),
+        *evidence_steps,
+    ]
+    premises = list(range(1, len(steps) + 1))
+    steps.append(
+        make_step(
+            "conclusion",
+            answer_text,
+            derivation_source(premises),
+            premises=premises,
+        )
+    )
     derivation = build_derivation(
         "wiki_question_answer_fast_path",
-        [
-            make_step(
-                "quote",
-                (
-                    f"Проверенная карточка Wiki «{title}» содержит ответ "
-                    "на вопрос учебника, подтверждённый цитатой."
-                ),
-                textbook_source(
-                    page,
-                    quote_text,
-                    chunk_id=f"wiki:{card_id}",
-                    card_id=card_id,
-                ),
-            ),
-            make_step(
-                "conclusion",
-                answer_text,
-                derivation_source([1]),
-                premises=[1],
-            ),
-        ],
+        steps,
         reason="Точное совпадение с проверенной парой «вопрос — ответ» Wiki.",
     )
     return _finalize_fast(
@@ -607,6 +785,10 @@ def _fast_definition(
         "chunk_id": f"wiki:{card_id}",
         "card_id": card_id,
     }
+    ontology_uris = _valid_ontology_uris(card.get("ontology_uris"), ontology)
+    citation_uri = _first_annotated_uri(ontology_uris, ontology)
+    if citation_uri is None:
+        return None
     steps = [
         make_step(
             "quote",
@@ -622,7 +804,6 @@ def _fast_definition(
             ),
         )
     ]
-    ontology_uris = _valid_ontology_uris(card.get("ontology_uris"), ontology)
     for uri in ontology_uris[:3]:
         label = _label_for(uri, _load_graph(ontology_path), ontology)
         steps.append(
@@ -632,9 +813,15 @@ def _fast_definition(
                     f"Карточка Wiki связывает понятие «{title}» с сущностью "
                     f"онтологии «{label}»."
                 ),
-                ontology_source(uri, label=label),
+                ontology_source(
+                    uri,
+                    label=label,
+                    **_entry_annotation_kwargs(uri, ontology),
+                ),
             )
         )
+    if not _append_evidence_steps(steps, citation_uri, ontology):
+        return None
     premises = list(range(1, len(steps) + 1))
     steps.append(
         make_step(
@@ -698,6 +885,9 @@ def _fast_element_property(
 ) -> dict | None:
     prop_key = _detect_property(low)
     if prop_key is None:
+        return None
+    if prop_key == "valence" and _formula_tokens(question):
+        # Valence inside a concrete compound must be derived from its formula.
         return None
 
     def is_element(uri: str) -> bool:
@@ -806,17 +996,34 @@ def _fast_element_property(
             value=display,
         )
 
+    if prop_key == "group":
+        predicate_uri = str(CHEM[predicate_name])
+    elif prop_key == "period":
+        predicate_uri = str(CHEM.belongsToPeriod)
+    else:
+        predicate_uri = str(CHEM[prop_key])
+    citation_uri = _first_annotated_uri(
+        [predicate_uri, individual_uri], ontology
+    )
+    if citation_uri is None:
+        return None
+    source.update(_entry_annotation_kwargs(citation_uri, ontology))
+    citation_steps = _citation_steps(citation_uri, ontology)
+    if not citation_steps:
+        return None
+    fact_steps = [make_step("ontology", statement, source), *citation_steps]
+    premises = list(range(1, len(fact_steps) + 1))
+    fact_steps.append(
+        make_step(
+            "conclusion",
+            answer,
+            derivation_source(premises),
+            premises=premises,
+        )
+    )
     derivation = build_derivation(
         "ontology_fast_path",
-        [
-            make_step("ontology", statement, source),
-            make_step(
-                "conclusion",
-                answer,
-                derivation_source([1]),
-                premises=[1],
-            ),
-        ],
+        fact_steps,
         reason="Точный факт о химическом элементе из онтологии.",
     )
     return _finalize_fast(
@@ -885,6 +1092,16 @@ def _fast_composition(
         + ", ".join(element_labels)
         + "."
     )
+    citation_uri = _first_annotated_uri(
+        [individual_uri, str(CHEM.hasConstituentElement)], ontology
+    )
+    if citation_uri is None:
+        return None
+    kwargs = _entry_annotation_kwargs(citation_uri, ontology)
+    for step in steps:
+        step["source"].update(kwargs)
+    if not _append_evidence_steps(steps, citation_uri, ontology):
+        return None
     premises = list(range(1, len(steps) + 1))
     steps.append(
         make_step(
@@ -996,6 +1213,13 @@ def _fast_classification(
             f"Да, {ind_label} ({ind_local}) относится к классу "
             f"«{target_label}»{via}."
         )
+        citation_uri = _first_annotated_uri(
+            [individual_uri, *path], ontology
+        )
+        if citation_uri is None:
+            return None
+        if not _append_evidence_steps(steps, citation_uri, ontology):
+            return None
         premises = list(range(1, len(steps) + 1))
         steps.append(
             make_step(
@@ -1085,6 +1309,13 @@ def _fast_classification(
             "Цепочка классов онтологии: " + " → ".join(chain_labels) + "."
         )
     answer = " ".join(sentences)
+    citation_uri = _first_annotated_uri(
+        [individual_uri, *chain_uris], ontology
+    )
+    if citation_uri is None:
+        return None
+    if not _append_evidence_steps(steps, citation_uri, ontology):
+        return None
     premises = list(range(1, len(steps) + 1))
     steps.append(
         make_step(
@@ -1155,17 +1386,23 @@ def _fast_formula_or_name(
             value=ind_label,
         )
         reason = "Название взято из подписи индивида онтологии."
+    if _entry_source_fields(individual_uri, ontology) is None:
+        return None
+    source.update(_entry_annotation_kwargs(individual_uri, ontology))
+    citation_steps = _citation_steps(individual_uri, ontology)
+    fact_steps = [make_step("ontology", statement, source), *citation_steps]
+    premises = list(range(1, len(fact_steps) + 1))
+    fact_steps.append(
+        make_step(
+            "conclusion",
+            answer,
+            derivation_source(premises),
+            premises=premises,
+        )
+    )
     derivation = build_derivation(
         "ontology_fast_path",
-        [
-            make_step("ontology", statement, source),
-            make_step(
-                "conclusion",
-                answer,
-                derivation_source([1]),
-                premises=[1],
-            ),
-        ],
+        fact_steps,
         reason=reason,
     )
     return _finalize_fast(
@@ -1179,6 +1416,633 @@ def _fast_formula_or_name(
     )
 
 
+_FORMULA_TOKEN_RE = re.compile(
+    r"(?<![A-Za-z0-9_])((?:[A-Z][a-z]?\d*){2,}(?:\([^()]+\)\d*)*)(?![A-Za-z0-9_])"
+)
+_ROMAN_VALUES = {
+    "I": 1,
+    "II": 2,
+    "III": 3,
+    "IV": 4,
+    "V": 5,
+    "VI": 6,
+    "VII": 7,
+    "VIII": 8,
+}
+
+
+def _format_decimal(value) -> str:
+    text = f"{float(value):.4f}".rstrip("0").rstrip(".")
+    return text.replace(".", ",")
+
+
+def _formula_tokens(question: str) -> list[tuple[str, dict[str, int]]]:
+    result: list[tuple[str, dict[str, int]]] = []
+    for match in _FORMULA_TOKEN_RE.finditer(question):
+        token = match.group(1)
+        try:
+            counts = chemistry.parse_formula(token)
+        except chemistry.ChemicalReasoningError:
+            continue
+        if len(counts) >= 2:
+            result.append((token, counts))
+    return result
+
+
+def _compound_has_elements(graph, uri: str) -> bool:
+    return any(
+        isinstance(obj, URIRef)
+        for obj in graph.objects(URIRef(uri), CHEM.hasConstituentElement)
+    )
+
+
+def _resolve_formula(
+    question: str,
+    ontology,
+    graph,
+    individuals: set[str],
+    *,
+    target_symbol: str = "",
+) -> tuple[str, str | None, dict[str, int]] | None:
+    tokens = _formula_tokens(question)
+    if tokens:
+        if target_symbol:
+            for token, counts in tokens:
+                if target_symbol in counts:
+                    return token, None, counts
+        if len(tokens) == 1:
+            token, counts = tokens[0]
+            return token, None, counts
+        return None
+    compound_uri = _best_individual(
+        question,
+        ontology,
+        individuals,
+        predicate=lambda uri: _compound_has_elements(graph, uri),
+    )
+    if compound_uri is None:
+        return None
+    local = _local_name(compound_uri)
+    try:
+        counts = chemistry.parse_formula(local)
+    except chemistry.ChemicalReasoningError:
+        return None
+    if len(counts) < 2:
+        return None
+    return local, compound_uri, counts
+
+
+def _element_uris_in_question(
+    question: str, ontology, graph, element_uris: set[str]
+) -> list[str]:
+    found: list[str] = []
+    matches = ontology.match_text(question, max_matches=50)
+    for match in matches:
+        if match.uri not in element_uris:
+            continue
+        if match.uri not in found:
+            found.append(match.uri)
+    # Standalone element symbols such as "S" are not always index aliases.
+    for symbol_uri in _local_formula_matches(
+        question, ontology, element_uris
+    ):
+        if symbol_uri not in found:
+            found.append(symbol_uri)
+    # Ion notation such as Na+ or Cl- also identifies the element.
+    for match in re.finditer(r"(?<![A-Za-z0-9_])([A-Z][a-z]?)\s*\d*[+-]", question):
+        candidate = str(CHEM[match.group(1)])
+        if candidate in element_uris and candidate not in found:
+            found.append(candidate)
+    return found
+
+
+def _target_element_in_question(
+    question: str, ontology, graph, element_uris: set[str]
+) -> str | None:
+    uris = _element_uris_in_question(question, ontology, graph, element_uris)
+    unique = list(dict.fromkeys(uris))
+    if len(unique) == 1:
+        return unique[0]
+    return None
+
+
+def _element_local_from_uri(uri: str) -> str:
+    return _local_name(uri)
+
+
+def _types_include(graph, uri: str, class_local: str) -> bool:
+    return class_local in {
+        _local_name(item) for item in _types_of(graph, uri)
+    }
+
+
+def _graph_int_property(graph, uri: str, property_name: str) -> int | None:
+    values = []
+    for value in graph.objects(URIRef(uri), CHEM[property_name]):
+        try:
+            values.append(int(value))
+        except (TypeError, ValueError):
+            continue
+    unique = sorted(set(values))
+    return unique[0] if len(unique) == 1 else None
+
+
+def _main_group_number(graph, uri: str) -> int | None:
+    value = graph.value(URIRef(uri), CHEM.belongsToMainSubgroup)
+    if value is None:
+        return None
+    match = re.search(r"Group([IVX]+)$", _local_name(str(value)))
+    if not match:
+        return None
+    return _ROMAN_VALUES.get(match.group(1))
+
+
+def _fixed_oxidation_state(graph, symbol: str) -> int | None:
+    if symbol == "H":
+        return 1
+    if symbol == "O":
+        return -2
+    uri = str(CHEM[symbol])
+    if not _types_include(graph, uri, "Metal"):
+        return None
+    valence = _graph_int_property(graph, uri, "valence")
+    if valence is not None:
+        return valence
+    group = _main_group_number(graph, uri)
+    if group in (1, 2, 3):
+        return group
+    return None
+
+
+def _fixed_valence(graph, symbol: str) -> int | None:
+    if symbol == "H":
+        return 1
+    if symbol == "O":
+        return 2
+    uri = str(CHEM[symbol])
+    return _graph_int_property(graph, uri, "valence")
+
+
+def _element_label(symbol: str, graph, ontology) -> str:
+    return _label_for(str(CHEM[symbol]), graph, ontology)
+
+
+def _rule_and_citation_steps(rule_local: str, ontology) -> list[dict]:
+    return _rule_evidence_steps(_rule_uri(rule_local), ontology)
+
+
+def _fast_bond_type(
+    question: str,
+    low: str,
+    ontology,
+    graph,
+    individuals: set[str],
+) -> dict | None:
+    if "связ" not in low:
+        return None
+    if not re.search(
+        r"(?:тип|вид|характер)\w*\s+(?:химическ\w*\s+)?связ|"
+        r"(?:кака\w*|определ\w*|установ\w*)\s+(?:химическ\w*\s+)?связ|"
+        r"связ\w*\s+(?:в|для|между)\b",
+        low,
+    ):
+        return None
+    compound_uri = _best_individual(
+        question,
+        ontology,
+        individuals,
+        predicate=lambda uri: _compound_has_elements(graph, uri),
+    )
+    if compound_uri is None:
+        return None
+    compound_local = _local_name(compound_uri)
+    try:
+        counts = chemistry.parse_formula(compound_local)
+    except chemistry.ChemicalReasoningError:
+        return None
+    symbols = list(counts)
+    if len(symbols) != 2:
+        return None
+    values: dict[str, Decimal] = {}
+    for symbol in symbols:
+        element_uri = str(CHEM[symbol])
+        raw = graph.value(URIRef(element_uri), CHEM.electronegativity)
+        if raw is None:
+            return None
+        try:
+            values[symbol] = Decimal(str(raw))
+        except Exception:  # noqa: BLE001
+            return None
+    left, right = symbols
+    delta = abs(values[left] - values[right])
+    if delta == Decimal("1.7"):
+        return None
+    if delta < Decimal("1.7"):
+        bond_local = "AtomicBond"
+        comparison = "меньше 1,7"
+        short = "преимущественно атомная (ковалентная)"
+    else:
+        bond_local = "IonicBond"
+        comparison = "больше 1,7"
+        short = "преимущественно ионная"
+    bond_label = _label_for(str(CHEM[bond_local]), graph, ontology)
+    delta_text = _format_decimal(delta)
+    left_label = _element_label(left, graph, ontology)
+    right_label = _element_label(right, graph, ontology)
+    answer = (
+        f"В соединении {compound_local} разность электроотрицательностей "
+        f"Δχ = |χ({left}) − χ({right})| = "
+        f"|{_format_decimal(values[left])} − {_format_decimal(values[right])}| "
+        f"= {delta_text}. Это {comparison}, поэтому тип химической связи — "
+        f"«{bond_label}»."
+    )
+    steps: list[dict] = []
+    for symbol in symbols:
+        element_uri = str(CHEM[symbol])
+        value_text = _format_decimal(values[symbol])
+        source = ontology_source(
+            element_uri,
+            label=_element_label(symbol, graph, ontology),
+            predicate="electronegativity",
+            value=value_text,
+        )
+        steps.append(
+            make_step(
+                "ontology",
+                (
+                    f"Электроотрицательность элемента {_element_label(symbol, graph, ontology)} "
+                    f"({symbol}) равна {value_text}."
+                ),
+                source,
+            )
+        )
+    rule_steps = _rule_and_citation_steps(
+        "RuleElectronegativityBondType", ontology
+    )
+    if not rule_steps:
+        return None
+    steps.extend(rule_steps)
+    computation = (
+        f"Δχ = |{_format_decimal(values[left])} − "
+        f"{_format_decimal(values[right])}| = {delta_text}; "
+        f"{delta_text} {comparison}."
+    )
+    steps.append(make_step("computation", computation, computation_source(computation)))
+    premises = list(range(1, len(steps) + 1))
+    steps.append(
+        make_step(
+            "conclusion",
+            answer,
+            derivation_source(premises),
+            premises=premises,
+        )
+    )
+    derivation = build_derivation(
+        "rule_fast_path",
+        steps,
+        reason="Тип связи выведен по правилу разности электроотрицательностей.",
+    )
+    return _finalize_fast(
+        question,
+        definition="",
+        answer=answer,
+        explanation=(
+            f"{compound_local}: χ({left_label}) = {_format_decimal(values[left])}, "
+            f"χ({right_label}) = {_format_decimal(values[right])}, Δχ = {delta_text}."
+        ),
+        quotes=[],
+        ontology_uris=[
+            compound_uri,
+            str(CHEM[bond_local]),
+            _rule_uri("RuleElectronegativityBondType"),
+        ],
+        derivation=derivation,
+    )
+
+
+def _fast_oxidation_state(
+    question: str,
+    low: str,
+    ontology,
+    graph,
+    individuals: set[str],
+) -> dict | None:
+    if not re.search(r"степен\w*\s+окислен|окислительн\w*\s+числ", low):
+        return None
+    element_uris = {
+        uri for uri in individuals if _types_include(graph, uri, "ChemicalElement")
+    }
+    target_uri = _target_element_in_question(
+        question, ontology, graph, element_uris
+    )
+    target_symbol = _local_name(target_uri) if target_uri else ""
+    resolved = _resolve_formula(
+        question, ontology, graph, individuals, target_symbol=target_symbol
+    )
+    if resolved is None:
+        return None
+    formula, compound_uri, counts = resolved
+    if not target_uri:
+        unknown = [
+            symbol
+            for symbol in counts
+            if _fixed_oxidation_state(graph, symbol) is None
+        ]
+        if len(unknown) != 1:
+            return None
+        target_symbol = unknown[0]
+        target_uri = str(CHEM[target_symbol])
+    elif target_symbol not in counts:
+        return None
+    fixed_parts: list[tuple[str, int, int]] = []
+    for symbol, count in counts.items():
+        if symbol == target_symbol:
+            continue
+        value = _fixed_oxidation_state(graph, symbol)
+        if value is None:
+            return None
+        fixed_parts.append((symbol, count, value))
+    target_count = counts[target_symbol]
+    if target_count < 1:
+        return None
+    total_other = sum(count * value for _symbol, count, value in fixed_parts)
+    numerator = -total_other
+    if numerator % target_count:
+        return None
+    oxidation = numerator // target_count
+    sign = f"{oxidation:+d}" if oxidation else "0"
+    target_label = _element_label(target_symbol, graph, ontology)
+    compound_display = (
+        _label_for(compound_uri, graph, ontology) if compound_uri else formula
+    )
+    if compound_uri:
+        compound_display = f"{compound_display} ({formula})"
+    answer = (
+        f"Степень окисления элемента {target_label.lower()} ({target_symbol}) "
+        f"в {compound_display} равна {sign}."
+    )
+    equation_terms = []
+    for symbol, count, value in fixed_parts:
+        value_sign = f"{value:+d}" if value else "0"
+        equation_terms.append(f"{count}·({value_sign})")
+    variable = f"{target_count}·x" if target_count != 1 else "x"
+    equation_terms.append(variable)
+    computation = (
+        " + ".join(equation_terms)
+        + f" = 0; x = {sign}."
+    )
+    rule_steps = _rule_and_citation_steps("RuleOxidationStateSum", ontology)
+    if not rule_steps:
+        return None
+    steps: list[dict] = list(rule_steps)
+    steps.append(make_step("computation", computation, computation_source(computation)))
+    premises = list(range(1, len(steps) + 1))
+    steps.append(
+        make_step(
+            "conclusion",
+            answer,
+            derivation_source(premises),
+            premises=premises,
+        )
+    )
+    derivation = build_derivation(
+        "rule_fast_path",
+        steps,
+        reason="Степень окисления выведена из условия нулевой суммы степеней окисления.",
+    )
+    return _finalize_fast(
+        question,
+        definition="",
+        answer=answer,
+        explanation=computation,
+        quotes=[],
+        ontology_uris=[
+            *([compound_uri] if compound_uri else []),
+            target_uri,
+            _rule_uri("RuleOxidationStateSum"),
+        ],
+        derivation=derivation,
+    )
+
+
+def _fast_valence_from_formula(
+    question: str,
+    low: str,
+    ontology,
+    graph,
+    individuals: set[str],
+) -> dict | None:
+    if "валентност" not in low:
+        return None
+    element_uris = {
+        uri for uri in individuals if _types_include(graph, uri, "ChemicalElement")
+    }
+    target_uri = _target_element_in_question(
+        question, ontology, graph, element_uris
+    )
+    target_symbol = _local_name(target_uri) if target_uri else ""
+    resolved = _resolve_formula(
+        question, ontology, graph, individuals, target_symbol=target_symbol
+    )
+    if resolved is None:
+        return None
+    formula, compound_uri, counts = resolved
+    symbols = list(counts)
+    if len(symbols) != 2:
+        return None
+    if not target_uri:
+        for symbol in symbols:
+            if _fixed_valence(graph, symbol) is None:
+                target_symbol = symbol
+                break
+        if not target_symbol:
+            return None
+        target_uri = str(CHEM[target_symbol])
+    if target_symbol not in counts:
+        return None
+    other_symbols = [symbol for symbol in symbols if symbol != target_symbol]
+    if len(other_symbols) != 1:
+        return None
+    other_symbol = other_symbols[0]
+    other_valence = _fixed_valence(graph, other_symbol)
+    if other_valence is None:
+        return None
+    other_count = counts[other_symbol]
+    target_count = counts[target_symbol]
+    total = other_count * other_valence
+    if total % target_count or target_count < 1:
+        return None
+    valence = total // target_count
+    if valence < 1:
+        return None
+    target_label = _element_label(target_symbol, graph, ontology)
+    other_label = _element_label(other_symbol, graph, ontology)
+    compound_display = formula
+    if compound_uri:
+        compound_display = f"{_label_for(compound_uri, graph, ontology)} ({formula})"
+    roman = {1: "I", 2: "II", 3: "III", 4: "IV", 5: "V", 6: "VI", 7: "VII", 8: "VIII"}.get(valence, str(valence))
+    answer = (
+        f"Валентность элемента {target_label.lower()} ({target_symbol}) "
+        f"в {compound_display} равна {valence} ({roman})."
+    )
+    computation = (
+        f"{other_count}·{other_valence} = {target_count}·v({target_symbol}); "
+        f"v({target_symbol}) = {valence}."
+    )
+    rule_steps = _rule_and_citation_steps("RuleValenceFromFormula", ontology)
+    if not rule_steps:
+        return None
+    steps: list[dict] = list(rule_steps)
+    steps.append(make_step("computation", computation, computation_source(computation)))
+    premises = list(range(1, len(steps) + 1))
+    steps.append(
+        make_step(
+            "conclusion",
+            answer,
+            derivation_source(premises),
+            premises=premises,
+        )
+    )
+    derivation = build_derivation(
+        "rule_fast_path",
+        steps,
+        reason="Валентность выведена из формулы бинарного соединения и валентности второго элемента.",
+    )
+    return _finalize_fast(
+        question,
+        definition="",
+        answer=answer,
+        explanation=computation,
+        quotes=[],
+        ontology_uris=[
+            *([compound_uri] if compound_uri else []),
+            target_uri,
+            str(CHEM[other_symbol]),
+            _rule_uri("RuleValenceFromFormula"),
+        ],
+        derivation=derivation,
+    )
+
+
+def _fast_ion_charge(
+    question: str,
+    low: str,
+    ontology,
+    graph,
+    individuals: set[str],
+) -> dict | None:
+    if "ион" not in low or "заряд" not in low:
+        return None
+    if "сульфат" in low or "нитрат" in low or "карбонат" in low or "аммон" in low:
+        return None
+    element_uris = {
+        uri for uri in individuals if _types_include(graph, uri, "ChemicalElement")
+    }
+    element_uri = _target_element_in_question(
+        question, ontology, graph, element_uris
+    )
+    if element_uri is None:
+        return None
+    symbol = _local_name(element_uri)
+    if element_uri not in ontology.by_uri:
+        return None
+    is_metal = _types_include(graph, element_uri, "Metal")
+    is_nonmetal = _types_include(graph, element_uri, "Nonmetal") or _types_include(
+        graph, element_uri, "Metalloid"
+    )
+    if not (is_metal or is_nonmetal or symbol == "H"):
+        return None
+    valence = _graph_int_property(graph, element_uri, "valence")
+    group = _main_group_number(graph, element_uri)
+    if valence is None:
+        if symbol == "H":
+            valence = 1
+        elif is_metal and group in (1, 2, 3):
+            valence = group
+        elif is_nonmetal and group in (5, 6, 7):
+            valence = 8 - group
+    if valence is None or valence < 1:
+        return None
+    if is_metal or symbol == "H":
+        charge = valence
+    else:
+        charge = -valence
+    sign_char = "+" if charge > 0 else "−"
+    charge_text = f"{sign_char}{abs(charge)}"
+    label = _label_for(element_uri, graph, ontology)
+    ion_formula = f"{symbol}{'' if abs(charge) == 1 else abs(charge)}{sign_char}"
+    answer = (
+        f"Заряд простого иона элемента {label.lower()} ({symbol}) равен "
+        f"{charge_text} ({ion_formula})."
+    )
+    steps: list[dict] = []
+    if valence_prop := _graph_int_property(graph, element_uri, "valence"):
+        source = ontology_source(
+            element_uri,
+            label=label,
+            predicate="valence",
+            value=str(valence_prop),
+        )
+        steps.append(
+            make_step(
+                "ontology",
+                f"Валентность элемента {label} ({symbol}) равна {valence_prop}.",
+                source,
+            )
+        )
+    elif group is not None:
+        subgroup = graph.value(URIRef(element_uri), CHEM.belongsToMainSubgroup)
+        source = ontology_source(
+            element_uri,
+            label=label,
+            predicate="belongsToMainSubgroup",
+            object_uri=str(subgroup) if subgroup is not None else "",
+        )
+        steps.append(
+            make_step(
+                "ontology",
+                f"Элемент {label} ({symbol}) находится в главной подгруппе {group}-й группы.",
+                source,
+            )
+        )
+    rule_steps = _rule_and_citation_steps("RuleIonChargeEqualsValence", ontology)
+    if not rule_steps:
+        return None
+    steps.extend(rule_steps)
+    computation = (
+        f"Модуль заряда простого иона равен валентности {valence}; "
+        f"знак заряда: {'+' if charge > 0 else '−'}{abs(charge)}."
+    )
+    steps.append(make_step("computation", computation, computation_source(computation)))
+    premises = list(range(1, len(steps) + 1))
+    steps.append(
+        make_step(
+            "conclusion",
+            answer,
+            derivation_source(premises),
+            premises=premises,
+        )
+    )
+    derivation = build_derivation(
+        "rule_fast_path",
+        steps,
+        reason="Заряд простого иона выведен из валентности и положения элемента в периодической системе.",
+    )
+    return _finalize_fast(
+        question,
+        definition="",
+        answer=answer,
+        explanation=computation,
+        quotes=[],
+        ontology_uris=[
+            element_uri,
+            str(CHEM.SimpleIon),
+            _rule_uri("RuleIonChargeEqualsValence"),
+        ],
+        derivation=derivation,
+    )
+
+
 def _fast_ontology_facts(
     question: str,
     ontology,
@@ -1187,6 +2051,27 @@ def _fast_ontology_facts(
     low = normalize_yo(question).lower()
     individuals = _individual_uris(graph)
     classes = _class_uris(graph)
+
+    rule_answer = _fast_bond_type(
+        question, low, ontology, graph, individuals
+    )
+    if rule_answer is not None:
+        return rule_answer
+    rule_answer = _fast_oxidation_state(
+        question, low, ontology, graph, individuals
+    )
+    if rule_answer is not None:
+        return rule_answer
+    rule_answer = _fast_valence_from_formula(
+        question, low, ontology, graph, individuals
+    )
+    if rule_answer is not None:
+        return rule_answer
+    rule_answer = _fast_ion_charge(
+        question, low, ontology, graph, individuals
+    )
+    if rule_answer is not None:
+        return rule_answer
 
     if _COMPOSITION_RE.search(low):
         return _fast_composition(question, ontology, graph, individuals)

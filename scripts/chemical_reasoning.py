@@ -21,16 +21,31 @@ from scripts.text_processing import canonicalize_formulas, normalize_yo
 
 SOURCE_PDF = "учебники/5eb6e10c5b_himija_8_klass_o_s_gabrieljan_2025_g.pdf"
 SOURCE_SHA256 = "a5effecae3369ee5d78f7ad1337de44698e7fbb3be6f28183547a3d29392eff9"
+ZOMMER_PDF = "учебники/K_Zommer_Akkumulyator_Znany_Po_Khimii.pdf"
+ZOMMER_SHA256 = "52d3a67173d33afba9aee45bd534346a0c77aba1caf3fff6b57e5e417db84b4d"
 
 MASS_CONSERVATION_RULE = {
     "id": "textbook-mass-conservation",
+    "rule_uri": "http://example.org/chemistry#RuleMassConservation",
     "source_pdf": SOURCE_PDF,
     "source_sha256": SOURCE_SHA256,
+    "zommer_pdf": ZOMMER_PDF,
+    "zommer_sha256": ZOMMER_SHA256,
     "quote": (
         "Химические уравнения должны соответствовать основному закону химии — "
         "закону сохранения массы веществ."
     ),
     "page": 51,
+    "textbook_page": 51,
+    "textbook_quote": (
+        "Химические уравнения должны соответствовать основному закону химии — "
+        "закону сохранения массы веществ."
+    ),
+    "zommer_page": 24,
+    "zommer_quote": (
+        "Проверяем, одинаковое ли число атомов каждого из элементов имеется "
+        "в обеих частях уравнения."
+    ),
 }
 
 _ELEMENT = r"[A-Z][a-z]?\d*"
@@ -500,6 +515,10 @@ def answer_grounded_equation(
                     page=int(rule_quote["page"]),
                     quote=str(rule_quote["quote"]),
                     chunk_id=f"rule:{rule_quote['id']}",
+                    textbook_page=int(rule_quote["textbook_page"]),
+                    textbook_quote=str(rule_quote["textbook_quote"]),
+                    zommer_page=int(rule_quote["zommer_page"]),
+                    zommer_quote=str(rule_quote["zommer_quote"]),
                 ),
             ),
             make_step(

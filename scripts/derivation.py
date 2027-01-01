@@ -43,6 +43,7 @@ STEP_KINDS = (
 )
 SOURCE_TYPES = (
     "textbook",
+    "zommer",
     "ontology",
     "rule",
     "computation",
@@ -95,6 +96,25 @@ def textbook_source(
     return source
 
 
+def zommer_source(
+    page: int,
+    quote: str,
+    *,
+    chunk_id: str = "",
+    card_id: str | None = None,
+) -> dict:
+    source = {
+        "type": "zommer",
+        "page": page,
+        "quote": quote,
+    }
+    if chunk_id:
+        source["chunk_id"] = chunk_id
+    if card_id:
+        source["card_id"] = card_id
+    return source
+
+
 def ontology_source(
     uri: str,
     *,
@@ -102,6 +122,10 @@ def ontology_source(
     object_uri: str | None = None,
     predicate: str | None = None,
     value: str | None = None,
+    zommer_page: int | None = None,
+    zommer_quote: str = "",
+    textbook_page: int | None = None,
+    textbook_quote: str = "",
 ) -> dict:
     source = {
         "type": "ontology",
@@ -114,6 +138,14 @@ def ontology_source(
         source["predicate"] = predicate
     if value is not None:
         source["value"] = value
+    if zommer_page is not None:
+        source["zommer_page"] = zommer_page
+    if zommer_quote:
+        source["zommer_quote"] = zommer_quote
+    if textbook_page is not None:
+        source["textbook_page"] = textbook_page
+    if textbook_quote:
+        source["textbook_quote"] = textbook_quote
     return source
 
 
@@ -123,14 +155,32 @@ def rule_source(
     page: int | None = None,
     quote: str = "",
     chunk_id: str = "",
+    zommer_page: int | None = None,
+    zommer_quote: str = "",
+    textbook_page: int | None = None,
+    textbook_quote: str = "",
 ) -> dict:
+    # ``page``/``quote`` are retained as aliases for the textbook source.
+    if textbook_page is None and page is not None:
+        textbook_page = page
+    if not textbook_quote and quote:
+        textbook_quote = quote
     source = {
         "type": "rule",
         "rule_id": rule_id,
-        "quote": quote,
     }
+    if textbook_page is not None:
+        source["textbook_page"] = textbook_page
+    if textbook_quote:
+        source["textbook_quote"] = textbook_quote
+    if zommer_page is not None:
+        source["zommer_page"] = zommer_page
+    if zommer_quote:
+        source["zommer_quote"] = zommer_quote
     if page is not None:
         source["page"] = page
+    if quote:
+        source["quote"] = quote
     if chunk_id:
         source["chunk_id"] = chunk_id
     return source
@@ -176,6 +226,30 @@ def make_step(
     return step
 
 
+def _validate_book_fields(source: dict, source_name: str) -> list[str]:
+    errors: list[str] = []
+    for book in ("zommer", "textbook"):
+        page_key = f"{book}_page"
+        quote_key = f"{book}_quote"
+        has_page = page_key in source
+        has_quote = quote_key in source
+        if has_page:
+            page = source.get(page_key)
+            if not _is_int(page) or page < 1:
+                errors.append(
+                    f"{source_name} source {page_key} must be a positive integer"
+                )
+            if not _non_empty_text(source.get(quote_key)):
+                errors.append(
+                    f"{source_name} source {page_key} requires a non-empty {quote_key}"
+                )
+        elif has_quote and str(source.get(quote_key, "")).strip():
+            errors.append(
+                f"{source_name} source {quote_key} requires a {page_key}"
+            )
+    return errors
+
+
 def _validate_source(source: Any) -> list[str]:
     if not isinstance(source, dict) or not source:
         return ["source must be a non-empty object"]
@@ -190,9 +264,15 @@ def _validate_source(source: Any) -> list[str]:
             errors.append("textbook source requires a non-empty quote")
         if not _non_empty_text(source.get("chunk_id")):
             errors.append("textbook source requires a non-empty chunk_id")
+    elif source_type == "zommer":
+        if not _is_int(source.get("page")) or source["page"] < 1:
+            errors.append("zommer source requires a positive integer page")
+        if not _non_empty_text(source.get("quote")):
+            errors.append("zommer source requires a non-empty quote")
     elif source_type == "ontology":
         if not _non_empty_text(source.get("uri")):
             errors.append("ontology source requires a uri")
+        errors.extend(_validate_book_fields(source, "ontology"))
     elif source_type == "rule":
         if not _non_empty_text(source.get("rule_id")):
             errors.append("rule source requires a rule_id")
@@ -200,6 +280,7 @@ def _validate_source(source: Any) -> list[str]:
             not _is_int(source.get("page")) or source["page"] < 1
         ):
             errors.append("rule source page must be a positive integer")
+        errors.extend(_validate_book_fields(source, "rule"))
     elif source_type == "computation":
         details = source.get("details")
         if not (_non_empty_text(details) or (isinstance(details, dict) and details)):
@@ -214,6 +295,42 @@ def _validate_source(source: Any) -> list[str]:
         if not _non_empty_text(source.get("reason")):
             errors.append("hypothesis source requires a reason")
     return errors
+
+
+def _source_evidence(source: Any) -> set[str]:
+    """Return the books cited by one validated source."""
+    if not isinstance(source, dict):
+        return set()
+    books: set[str] = set()
+    source_type = source.get("type")
+    if source_type == "textbook":
+        if (
+            _is_int(source.get("page"))
+            and source.get("page") >= 1
+            and _non_empty_text(source.get("quote"))
+        ):
+            books.add("textbook")
+    elif source_type == "zommer":
+        if (
+            _is_int(source.get("page"))
+            and source.get("page") >= 1
+            and _non_empty_text(source.get("quote"))
+        ):
+            books.add("zommer")
+    elif source_type in ("ontology", "rule"):
+        if (
+            _is_int(source.get("textbook_page"))
+            and source.get("textbook_page") >= 1
+            and _non_empty_text(source.get("textbook_quote"))
+        ):
+            books.add("textbook")
+        if (
+            _is_int(source.get("zommer_page"))
+            and source.get("zommer_page") >= 1
+            and _non_empty_text(source.get("zommer_quote"))
+        ):
+            books.add("zommer")
+    return books
 
 
 def validate_derivation(derivation: Any) -> list[str]:
@@ -280,6 +397,23 @@ def validate_derivation(derivation: Any) -> list[str]:
             errors.append("proven derivation must not contain hypothesis steps")
         if strength != "strong":
             errors.append("proven derivation must have strong strength")
+        cited_books = set().union(
+            *(
+                _source_evidence(step.get("source"))
+                for step in steps
+                if isinstance(step, dict)
+            )
+        )
+        if "zommer" not in cited_books:
+            errors.append(
+                "proven derivation requires Zommer book page evidence "
+                "(zommer source or zommer_page/zommer_quote)"
+            )
+        if "textbook" not in cited_books:
+            errors.append(
+                "proven derivation requires 8th-grade textbook page evidence "
+                "(textbook source or textbook_page/textbook_quote)"
+            )
     if status == "not_proven" and strength != "none":
         errors.append("not_proven derivation must have none strength")
     if status == "partial" and strength == "strong":
@@ -369,6 +503,10 @@ def render_derivation(derivation: dict) -> str:
             source_parts.append(f"учебник, с. {source['page']}")
             if source.get("quote"):
                 source_parts.append(f"«{source['quote']}»")
+        elif source["type"] == "zommer":
+            source_parts.append(f"Зоммер, с. {source['page']}")
+            if source.get("quote"):
+                source_parts.append(f"«{source['quote']}»")
         elif source["type"] == "ontology":
             source_parts.append(f"онтология: {source.get('label') or source['uri']}")
             if source.get("predicate"):
@@ -377,11 +515,27 @@ def render_derivation(derivation: dict) -> str:
                 source_parts.append(str(source["object_uri"]))
             if source.get("value") is not None:
                 source_parts.append(str(source["value"]))
+            if source.get("textbook_page"):
+                source_parts.append(
+                    f"учебник, с. {source['textbook_page']}: «{source.get('textbook_quote', '')}»"
+                )
+            if source.get("zommer_page"):
+                source_parts.append(
+                    f"Зоммер, с. {source['zommer_page']}: «{source.get('zommer_quote', '')}»"
+                )
         elif source["type"] == "rule":
             source_parts.append(f"правило: {source['rule_id']}")
-            if source.get("page"):
+            if source.get("textbook_page"):
+                source_parts.append(
+                    f"учебник, с. {source['textbook_page']}: «{source.get('textbook_quote', '')}»"
+                )
+            if source.get("zommer_page"):
+                source_parts.append(
+                    f"Зоммер, с. {source['zommer_page']}: «{source.get('zommer_quote', '')}»"
+                )
+            if source.get("page") and not source.get("textbook_page"):
                 source_parts.append(f"с. {source['page']}")
-            if source.get("quote"):
+            if source.get("quote") and not source.get("textbook_quote"):
                 source_parts.append(f"«{source['quote']}»")
         elif source["type"] == "computation":
             source_parts.append(f"вычисление: {source['details']}")

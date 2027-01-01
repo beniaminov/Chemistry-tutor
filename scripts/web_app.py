@@ -29,6 +29,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+ZOMMER_PDF = ROOT / "учебники" / "K_Zommer_Akkumulyator_Znany_Po_Khimii.pdf"
+
 from scripts import auth  # noqa: E402
 from scripts import external_llm  # noqa: E402
 from scripts import fast_path  # noqa: E402
@@ -158,24 +160,41 @@ def wiki_relation_rows(relations: object) -> list[dict]:
     return rows
 
 
+def _is_page_number(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 1
+
+
 def build_web_sources(result: dict, chunks: list[dict]) -> list[dict]:
     sources: list[dict] = []
     seen: set[tuple] = set()
-    for quote_item in result.get("quotes", []) or []:
-        page = quote_item.get("page")
-        text = str(quote_item.get("text", "")).strip()
-        if not isinstance(page, int) or not text:
-            continue
-        key = (page, text)
+
+    def add(page: object, text: str, source_type: str) -> None:
+        if not _is_page_number(page) or not text:
+            return
+        key = (source_type, page, text)
         if key in seen:
-            continue
+            return
         seen.add(key)
         sources.append(
             {
                 "page": page,
                 "text": text,
-                "source_type": "textbook",
+                "source_type": source_type,
             }
+        )
+
+    for quote_item in result.get("quotes", []) or []:
+        source_type = str(quote_item.get("source_type") or "textbook")
+        add(
+            quote_item.get("page"),
+            str(quote_item.get("text", "")).strip(),
+            "zommer" if source_type == "zommer" else "textbook",
+        )
+    for quote_item in result.get("zommer_quotes", []) or []:
+        add(
+            quote_item.get("page"),
+            str(quote_item.get("text", "")).strip(),
+            "zommer",
         )
     return sources
 
@@ -210,13 +229,18 @@ def _ontology_links_for_text(
     return list(entries.values())
 
 
+def _statement_page_url(source_type: str, page: int) -> str:
+    prefix = "/zommer/page/" if source_type == "zommer" else "/textbook/page/"
+    return f"{prefix}{page}"
+
+
 def enrich_answer_links(result: dict, ontology=None) -> dict:
-    """Attach browser-openable URLs for textbook pages and ontology entries."""
+    """Attach browser-openable URLs for textbook/Zommer pages and ontology."""
     enriched = dict(result)
     pages = [
         page
         for page in result.get("pages", []) or []
-        if isinstance(page, int) and not isinstance(page, bool)
+        if _is_page_number(page)
     ]
     enriched["page_links"] = [
         {"page": page, "url": f"/textbook/page/{page}", "label": f"с. {page}"}
@@ -226,41 +250,75 @@ def enrich_answer_links(result: dict, ontology=None) -> dict:
     for quote_item in result.get("quotes", []) or []:
         item = dict(quote_item)
         page = item.get("page")
-        if isinstance(page, int) and not isinstance(page, bool):
-            item["url"] = f"/textbook/page/{page}"
+        item["source_type"] = (
+            "zommer" if item.get("source_type") == "zommer" else "textbook"
+        )
+        if _is_page_number(page):
+            item["url"] = _statement_page_url(item["source_type"], page)
         quotes.append(item)
     enriched["quotes"] = quotes
+
+    zommer_quotes: list[dict] = []
+    for quote_item in result.get("zommer_quotes", []) or []:
+        item = dict(quote_item)
+        page = item.get("page")
+        item["source_type"] = "zommer"
+        if _is_page_number(page):
+            item["url"] = f"/zommer/page/{page}"
+        zommer_quotes.append(item)
+    enriched["zommer_quotes"] = zommer_quotes
+    zommer_pages: list[int] = []
+    for page in list(result.get("zommer_pages", []) or []) + [
+        item.get("page") for item in zommer_quotes
+    ]:
+        if _is_page_number(page) and page not in zommer_pages:
+            zommer_pages.append(page)
+    enriched["zommer_pages"] = zommer_pages
+    enriched["zommer_page_links"] = [
+        {"page": page, "url": f"/zommer/page/{page}", "label": f"с. {page}"}
+        for page in zommer_pages
+    ]
+
     allowed_uris = [
         uri
         for uri in result.get("ontology_uris", []) or []
         if isinstance(uri, str) and uri
     ]
     statements: list[dict] = []
-    for quote_item in quotes:
-        text = str(quote_item.get("text", "")).strip()
-        page = quote_item.get("page")
-        valid_page = isinstance(page, int) and not isinstance(page, bool)
-        page_links = (
-            [{"page": page, "url": f"/textbook/page/{page}", "label": f"с. {page}"}]
-            if valid_page
-            else []
-        )
-        statements.append(
-            {
-                "text": text,
-                "page": page if valid_page else None,
-                "page_links": page_links,
-                "ontology_links": _ontology_links_for_text(
-                    text, allowed_uris, ontology
-                ),
-            }
-        )
+    for source_type, items in (("textbook", quotes), ("zommer", zommer_quotes)):
+        for quote_item in items:
+            text = str(quote_item.get("text", "")).strip()
+            page = quote_item.get("page")
+            valid_page = _is_page_number(page)
+            page_links = (
+                [
+                    {
+                        "page": page,
+                        "url": _statement_page_url(source_type, page),
+                        "label": f"с. {page}",
+                    }
+                ]
+                if valid_page
+                else []
+            )
+            statements.append(
+                {
+                    "text": text,
+                    "page": page if valid_page else None,
+                    "source_type": source_type,
+                    "page_links": page_links,
+                    "ontology_links": _ontology_links_for_text(
+                        text, allowed_uris, ontology
+                    ),
+                }
+            )
     enriched["statements"] = statements
+
     related_quotes: list[dict] = []
     for quote_item in result.get("related_quotes", []) or []:
         item = dict(quote_item)
         page = item.get("page")
-        if isinstance(page, int) and not isinstance(page, bool):
+        if _is_page_number(page):
             item["url"] = f"/textbook/page/{page}"
         related_quotes.append(item)
     enriched["related_quotes"] = related_quotes
@@ -268,11 +326,7 @@ def enrich_answer_links(result: dict, ontology=None) -> dict:
     seen_related_pages: set[int] = set()
     for quote_item in related_quotes:
         page = quote_item.get("page")
-        if (
-            isinstance(page, int)
-            and not isinstance(page, bool)
-            and page not in seen_related_pages
-        ):
+        if _is_page_number(page) and page not in seen_related_pages:
             seen_related_pages.add(page)
             related_page_links.append(
                 {
@@ -290,21 +344,26 @@ def enrich_answer_links(result: dict, ontology=None) -> dict:
     enriched["short_answer"] = short_answer
     sources = [dict(item) for item in result.get("sources", []) or []]
     if not sources:
-        for quote_item in quotes:
-            page = quote_item.get("page")
-            text = str(quote_item.get("text", "")).strip()
-            if isinstance(page, int) and not isinstance(page, bool) and text:
-                sources.append(
-                    {
-                        "page": page,
-                        "text": text,
-                        "source_type": "textbook",
-                    }
-                )
+        for source_type, items in (("textbook", quotes), ("zommer", zommer_quotes)):
+            for quote_item in items:
+                page = quote_item.get("page")
+                text = str(quote_item.get("text", "")).strip()
+                if _is_page_number(page) and text:
+                    sources.append(
+                        {
+                            "page": page,
+                            "text": text,
+                            "source_type": source_type,
+                        }
+                    )
     for item in sources:
         page = item.get("page")
-        if isinstance(page, int) and not isinstance(page, bool):
-            item["url"] = f"/textbook/page/{page}"
+        source_type = (
+            "zommer" if item.get("source_type") == "zommer" else "textbook"
+        )
+        item["source_type"] = source_type
+        if _is_page_number(page):
+            item["url"] = _statement_page_url(source_type, page)
     enriched["sources"] = sources
     ontology_links: list[dict] = []
     for uri in result.get("ontology_uris", []) or []:
@@ -362,6 +421,33 @@ def render_textbook_page(
         _TEXTBOOK_PAGE_CACHE.clear()
     _TEXTBOOK_PAGE_CACHE[key] = (data, page_count)
     return data, page_count
+
+
+def zommer_printed_to_pdf_page(page_number: int) -> int | None:
+    """Map the printed Zommer page number to the scanned PDF page number.
+
+    Printed pages 1-7 match PDF pages 1-7; printed page 8 is absent; from
+    printed page 9 onward the PDF page is one less than the printed number.
+    """
+    if not isinstance(page_number, int) or isinstance(page_number, bool):
+        return None
+    if page_number < 1:
+        return None
+    if page_number <= 7:
+        return page_number
+    if page_number == 8:
+        return None
+    return page_number - 1
+
+
+def render_zommer_page(
+    pdf_path: Path, page_number: int, dpi: int = 150
+) -> tuple[bytes, int] | None:
+    """Render one printed Zommer page to PNG bytes for the browser viewer."""
+    pdf_page = zommer_printed_to_pdf_page(page_number)
+    if pdf_page is None:
+        return None
+    return render_textbook_page(pdf_path, pdf_page, dpi)
 
 
 def local_rag_question(question: str, *, config: WebConfig | None = None) -> dict:
@@ -469,6 +555,7 @@ class WebConfig:
         default_factory=lambda: rag.ACTIVE_COLLECTION_FILE
     )
     source_pdf: Path = field(default_factory=lambda: rag.SOURCE_PDF)
+    zommer_pdf: Path = field(default_factory=lambda: ZOMMER_PDF)
     external_llm_path: Path = field(
         default_factory=lambda: external_llm.SETTINGS_PATH
     )
@@ -1034,6 +1121,67 @@ class WebRequestHandler(BaseHTTPRequestHandler):
                     ),
                 )
             return
+        if len(segments) == 3 and segments[:2] == ["zommer", "page"]:
+            raw_page = segments[2]
+            is_image = raw_page.endswith(".png")
+            number_text = raw_page[:-4] if is_image else raw_page
+            rendered = None
+            if number_text.isdigit():
+                rendered = render_zommer_page(
+                    self.app.config.zommer_pdf, int(number_text)
+                )
+            if rendered is None:
+                if is_image:
+                    self._send_json({"error": "Страница не найдена."}, 404)
+                else:
+                    self._send_html(
+                        "error.html",
+                        self._base_context(
+                            session,
+                            error="Страница книги Зоммера не найдена.",
+                            status_code=404,
+                        ),
+                        404,
+                    )
+                return
+            data, page_count = rendered
+            page_number = int(number_text)
+            if is_image:
+                self._send_bytes(
+                    200,
+                    data,
+                    "image/png",
+                    {"Cache-Control": "public, max-age=3600"},
+                )
+            else:
+                max_printed = page_count + 1
+                prev_page = (
+                    7
+                    if page_number == 9
+                    else (page_number - 1 if page_number > 1 else None)
+                )
+                next_page = (
+                    9
+                    if page_number == 7
+                    else (
+                        page_number + 1
+                        if page_number < max_printed
+                        else None
+                    )
+                )
+                self._send_html(
+                    "zommer_page.html",
+                    self._base_context(
+                        session,
+                        active="chat",
+                        page=page_number,
+                        pdf_page=zommer_printed_to_pdf_page(page_number),
+                        page_count=page_count,
+                        prev_page=prev_page,
+                        next_page=next_page,
+                    ),
+                )
+            return
         if segments == ["ontology"]:
             uri = (query.get("uri") or [""])[0].strip()
             ontology = None
@@ -1068,7 +1216,18 @@ class WebRequestHandler(BaseHTTPRequestHandler):
                 ):
                     item["url"] = "/ontology?uri=" + quote(target)
                 relations.append(item)
-            selected = {**selected, "relations": relations}
+            selected = {
+                **selected,
+                "relations": relations,
+                "rule_uses_links": [
+                    {"uri": uri, "label": uri.rsplit("#", 1)[-1]}
+                    for uri in selected.get("rule_uses_property", [])
+                ],
+                "rule_yields_links": [
+                    {"uri": uri, "label": uri.rsplit("#", 1)[-1]}
+                    for uri in selected.get("rule_yields_class", [])
+                ],
+            }
             self._send_html(
                 "ontology_entry.html",
                 self._base_context(session, active="", selected=selected),
@@ -1368,6 +1527,18 @@ class WebRequestHandler(BaseHTTPRequestHandler):
             if selected_uri
             else None
         )
+        if selected is not None:
+            selected = {
+                **selected,
+                "rule_uses_links": [
+                    {"uri": uri, "label": uri.rsplit("#", 1)[-1]}
+                    for uri in selected.get("rule_uses_property", [])
+                ],
+                "rule_yields_links": [
+                    {"uri": uri, "label": uri.rsplit("#", 1)[-1]}
+                    for uri in selected.get("rule_yields_class", [])
+                ],
+            }
         entries = sorted(
             ontology.entries,
             key=lambda entry: (

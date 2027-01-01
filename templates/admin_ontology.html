@@ -13,6 +13,7 @@
     <dt>Понятий</dt><dd>{{ metadata.entries }}</dd>
     <dt>Триплетов</dt><dd>{{ metadata.triples }}</dd>
     <dt>Классов / свойств</dt><dd>{{ metadata.classes }} / {{ metadata.properties }}</dd>
+    <dt>Правил вывода</dt><dd>{{ metadata.rule_count }}</dd>
     <dt>SHA-256</dt><dd><code>{{ metadata.sha256 }}</code></dd>
   </dl>
   <p class="muted">Онтология читается отдельным RDF-инструментом (rdflib); Qdrant не выполняет OWL-вывод. Источник онтологии — книга Зоммера, она не входит в корпус RAG.</p>
@@ -38,6 +39,32 @@
       <p><code>{{ selected.uri }}</code></p>
       {% if selected.definition %}<p>{{ selected.definition }}</p>{% endif %}
       {% if selected.note %}<p class="muted">{{ selected.note }}</p>{% endif %}
+      {% if selected.is_rule %}
+        <h3>Правило вывода</h3>
+        <dl class="meta-list">
+          {% if selected.rule_premise %}<dt>Посылка</dt><dd>{{ selected.rule_premise }}</dd>{% endif %}
+          {% if selected.rule_conclusion %}<dt>Заключение</dt><dd>{{ selected.rule_conclusion }}</dd>{% endif %}
+          {% if selected.rule_uses_links %}
+            <dt>Свойства</dt>
+            <dd>{% for link in selected.rule_uses_links %}<a href="/admin/ontology?uri={{ link.uri | urlencode }}">{{ link.label }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</dd>
+          {% endif %}
+          {% if selected.rule_yields_links %}
+            <dt>Классы заключения</dt>
+            <dd>{% for link in selected.rule_yields_links %}<a href="/admin/ontology?uri={{ link.uri | urlencode }}">{{ link.label }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</dd>
+          {% endif %}
+        </dl>
+      {% endif %}
+      {% if selected.textbook_page or selected.zommer_page %}
+        <h3>Подтверждение по книгам</h3>
+        <ul class="plain-list">
+          {% if selected.textbook_page %}
+            <li>Учебник химии 8 класса, <a href="/textbook/page/{{ selected.textbook_page }}">с. {{ selected.textbook_page }}</a>{% if selected.textbook_quote %}: «{{ selected.textbook_quote }}»{% endif %}</li>
+          {% endif %}
+          {% if selected.zommer_page %}
+            <li>Книга Зоммера, <a href="/zommer/page/{{ selected.zommer_page }}">с. {{ selected.zommer_page }}</a>{% if selected.zommer_quote %}: «{{ selected.zommer_quote }}»{% endif %}</li>
+          {% endif %}
+        </ul>
+      {% endif %}
       <h3>Связи ({{ selected.relations_total }})</h3>
       {% if selected.relations %}
         <ul class="plain-list">

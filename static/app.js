@@ -19,6 +19,10 @@
     return "/textbook/page/" + encodeURIComponent(String(page));
   }
 
+  function zommerUrl(page) {
+    return "/zommer/page/" + encodeURIComponent(String(page));
+  }
+
   function ontologyUrl(uri) {
     return "/ontology?uri=" + encodeURIComponent(uri);
   }
@@ -102,6 +106,19 @@
         }
         appendLink(node, pageUrl(page), String(page));
       });
+      parts.push("pages");
+    }
+    if (Array.isArray(data.zommer_pages) && data.zommer_pages.length) {
+      if (parts.length) {
+        node.appendChild(document.createTextNode(" · "));
+      }
+      node.appendChild(document.createTextNode("Зоммер: "));
+      data.zommer_pages.forEach(function (page, index) {
+        if (index > 0) {
+          node.appendChild(document.createTextNode(", "));
+        }
+        appendLink(node, zommerUrl(page), "с. " + page);
+      });
     }
   }
 
@@ -133,6 +150,50 @@
     not_proven: "не доказано"
   };
 
+  function appendBookCitations(container, source, leadingComma) {
+    var any = false;
+    if (source.textbook_page) {
+      container.appendChild(
+        document.createTextNode(leadingComma || any ? ", учебник, " : " · учебник, ")
+      );
+      appendLink(
+        container,
+        pageUrl(source.textbook_page),
+        "с. " + source.textbook_page
+      );
+      if (source.textbook_quote) {
+        container.appendChild(
+          document.createTextNode(" — «" + source.textbook_quote + "»")
+        );
+      }
+      any = true;
+    } else if (leadingComma && (source.page || source.quote)) {
+      if (source.page) {
+        container.appendChild(document.createTextNode(", "));
+        appendLink(container, pageUrl(source.page), "с. " + source.page);
+      }
+      if (source.quote) {
+        container.appendChild(document.createTextNode(" — «" + source.quote + "»"));
+      }
+      any = true;
+    }
+    if (source.zommer_page) {
+      container.appendChild(
+        document.createTextNode(any ? "; Зоммер, " : " · Зоммер, ")
+      );
+      appendLink(
+        container,
+        zommerUrl(source.zommer_page),
+        "с. " + source.zommer_page
+      );
+      if (source.zommer_quote) {
+        container.appendChild(
+          document.createTextNode(" — «" + source.zommer_quote + "»")
+        );
+      }
+    }
+  }
+
   function renderDerivationSource(source) {
     if (!source || typeof source !== "object") {
       return null;
@@ -153,6 +214,14 @@
       }
       return container;
     }
+    if (sourceType === "zommer") {
+      container.appendChild(document.createTextNode("Источник: Зоммер, "));
+      appendLink(container, zommerUrl(source.page), "с. " + source.page);
+      if (source.quote) {
+        container.appendChild(document.createTextNode(" — «" + source.quote + "»"));
+      }
+      return container;
+    }
     if (sourceType === "ontology") {
       container.appendChild(document.createTextNode("Источник: онтология, "));
       var uri = String(source.uri || "");
@@ -167,19 +236,14 @@
       if (source.value !== undefined && source.value !== null) {
         container.appendChild(document.createTextNode(" · " + source.value));
       }
+      appendBookCitations(container, source, false);
       return container;
     }
     if (sourceType === "rule") {
       container.appendChild(
         document.createTextNode("Источник: правило " + (source.rule_id || ""))
       );
-      if (source.page) {
-        container.appendChild(document.createTextNode(", "));
-        appendLink(container, pageUrl(source.page), "с. " + source.page);
-      }
-      if (source.quote) {
-        container.appendChild(document.createTextNode(" — «" + source.quote + "»"));
-      }
+      appendBookCitations(container, source, true);
       return container;
     }
     if (sourceType === "computation") {
@@ -352,7 +416,11 @@
             var links = document.createElement("div");
             links.className = "statement-links";
             if (pageLinks.length) {
-              links.appendChild(document.createTextNode("Учебник: "));
+              links.appendChild(
+                document.createTextNode(
+                  statement.source_type === "zommer" ? "Зоммер: " : "Учебник: "
+                )
+              );
               pageLinks.forEach(function (link, index) {
                 if (index > 0) {
                   links.appendChild(document.createTextNode(", "));
@@ -426,10 +494,13 @@
 
           var sources = Array.isArray(data.sources) ? data.sources : quotes;
           renderList("answer-sources", sources, function (li, source) {
-            li.appendChild(document.createTextNode("Учебник, "));
+            var isZommer = source.source_type === "zommer";
+            li.appendChild(
+              document.createTextNode(isZommer ? "Зоммер, " : "Учебник, ")
+            );
             appendLink(
               li,
-              source.url || pageUrl(source.page),
+              source.url || (isZommer ? zommerUrl(source.page) : pageUrl(source.page)),
               "с. " + source.page
             );
             li.appendChild(

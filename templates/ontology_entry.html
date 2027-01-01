@@ -14,6 +14,32 @@
     <p>{{ selected.definition }}</p>
   {% endif %}
   {% if selected.note %}<p class="muted">{{ selected.note }}</p>{% endif %}
+  {% if selected.is_rule %}
+    <h2>Правило вывода</h2>
+    <dl class="meta-list">
+      {% if selected.rule_premise %}<dt>Посылка</dt><dd>{{ selected.rule_premise }}</dd>{% endif %}
+      {% if selected.rule_conclusion %}<dt>Заключение</dt><dd>{{ selected.rule_conclusion }}</dd>{% endif %}
+      {% if selected.rule_uses_links %}
+        <dt>Свойства</dt>
+        <dd>{% for link in selected.rule_uses_links %}<a href="/ontology?uri={{ link.uri | urlencode }}">{{ link.label }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</dd>
+      {% endif %}
+      {% if selected.rule_yields_links %}
+        <dt>Классы заключения</dt>
+        <dd>{% for link in selected.rule_yields_links %}<a href="/ontology?uri={{ link.uri | urlencode }}">{{ link.label }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</dd>
+      {% endif %}
+    </dl>
+  {% endif %}
+  {% if selected.textbook_page or selected.zommer_page %}
+    <h2>Подтверждение по книгам</h2>
+    <ul class="plain-list">
+      {% if selected.textbook_page %}
+        <li>Учебник химии 8 класса, <a href="/textbook/page/{{ selected.textbook_page }}">с. {{ selected.textbook_page }}</a>{% if selected.textbook_quote %}: «{{ selected.textbook_quote }}»{% endif %}</li>
+      {% endif %}
+      {% if selected.zommer_page %}
+        <li>Книга Зоммера, <a href="/zommer/page/{{ selected.zommer_page }}">с. {{ selected.zommer_page }}</a>{% if selected.zommer_quote %}: «{{ selected.zommer_quote }}»{% endif %}</li>
+      {% endif %}
+    </ul>
+  {% endif %}
   <h2>Связи ({{ selected.relations_total }})</h2>
   {% if selected.relations %}
     <ul class="plain-list">
