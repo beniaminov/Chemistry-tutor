@@ -8,33 +8,34 @@
 
 | Показатель | Значение |
 |---|---|
-| Всего вопросов | 31 |
-| Пройдено полностью | 31 / 31 |
-| Ответы: корректный ответ | 23 / 23 |
-| Отказы fast-path: корректный переход в RAG | 8 / 8 |
+| Всего вопросов | 39 |
+| Пройдено полностью | 39 / 39 |
+| Ответы: корректный ответ | 29 / 29 |
+| Отказы fast-path: корректный переход в RAG | 10 / 10 |
 | Ложные срабатывания на вопросах-отказах | 0 |
-| Движок | 23 / 23 |
-| Страницы учебника | 23 / 23 |
-| Страницы книги Зоммера | 23 / 23 |
-| Пояснение | 2 / 2 |
-| Суммарное время fast-path | 15615.7 мс |
+| Движок | 29 / 29 |
+| Страницы учебника | 29 / 29 |
+| Страницы книги Зоммера | 29 / 29 |
+| Пояснение | 3 / 3 |
+| Суммарное время fast-path | 23868.9 мс |
 
 ## По категориям
 
 | Категория | Пройдено | Всего |
 |---|---|---|
+| base_preparation | 5 | 5 |
 | calculation | 2 | 2 |
 | formula_classification | 4 | 4 |
 | ontology_fact | 1 | 1 |
 | out_of_rules_reaction | 1 | 1 |
-| out_of_rules_synthesis | 2 | 2 |
+| out_of_rules_synthesis | 3 | 3 |
 | out_of_rules_valence | 1 | 1 |
-| outside_ontology | 1 | 1 |
+| outside_ontology | 2 | 2 |
 | outside_program | 1 | 1 |
 | reaction_prediction | 4 | 4 |
 | rule_inference | 4 | 4 |
 | stoichiometry | 1 | 1 |
-| synthesis | 6 | 6 |
+| synthesis | 7 | 7 |
 | unsupported_ion | 1 | 1 |
 | unsupported_structure | 1 | 1 |
 | wiki_definition | 1 | 1 |
@@ -70,6 +71,14 @@
 | fp21 | synthesis | Получение серной кислоты? | OK | synthesis_fast_path | учебник [91], Зоммер [160, 161, 251] |
 | fp22 | synthesis | Получение соляной кислоты из хлора? Показать формулы. | OK | synthesis_fast_path | учебник [77, 110], Зоммер [] |
 | fp23 | synthesis | Получение хлороводорода из водорода и хлора | OK | synthesis_fast_path | учебник [77, 110], Зоммер [] |
+| fp24 | base_preparation | Существует ли  основания, содержащее медь? Как они получаются. Показать формулы получения оснований. | OK | base_preparation_fast_path | учебник [92, 106, 107], Зоммер [] |
+| fp25 | base_preparation | Существует ли основание, содержащее медь? | OK | base_preparation_fast_path | учебник [92, 106], Зоммер [] |
+| fp26 | base_preparation | Как получают основания? | OK | base_preparation_fast_path | учебник [107], Зоммер [] |
+| fp27 | synthesis | Показать формулы получения гашёной извести из негашёной? | OK | synthesis_fast_path | учебник [91], Зоммер [] |
+| fp28 | base_preparation | Как получить гидроксид меди(II)? | OK | base_preparation_fast_path | учебник [92, 106, 107], Зоммер [] |
+| fp29 | base_preparation | Как получить гидроксид меди(II) из оксида меди(II) и воды | OK | base_preparation_fast_path | учебник [92, 102, 106, 107], Зоммер [] |
+| fb09 | outside_ontology | Существует ли вещество, содержащее медь? Показать формулы. | OK | fallback | — |
+| fb10 | out_of_rules_synthesis | Получение гашёной извести из железа | OK | fallback | — |
 | fb01 | unsupported_structure | Опишите строение атома. | OK | fallback | — |
 | fb02 | out_of_rules_valence | Какова валентность кислорода в H2SO4? | OK | fallback | — |
 | fb03 | out_of_rules_reaction | Напишите уравнение реакции между Fe и Cl2 | OK | fallback | — |

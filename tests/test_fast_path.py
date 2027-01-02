@@ -957,6 +957,189 @@ class FastPathRouterTests(unittest.TestCase):
             with self.subTest(question=question):
                 self.assertIsNone(fast_path.try_fast_answer(question))
 
+    def test_base_preparation_fast_path_for_copper_bases(self):
+        questions = (
+            (
+                "Существует ли  основания, содержащее медь? Как они получаются. "
+                "Показать формулы получения оснований."
+            ),
+            "Как получить гидроксид меди?",
+        )
+        for question in questions:
+            with self.subTest(question=question):
+                result = fast_path.try_fast_answer(question)
+                derivation_obj = self.assert_proven(result)
+                self.assertEqual(
+                    derivation_obj["engine"], "base_preparation_fast_path"
+                )
+                self.assertEqual(result["pages"], [92, 106, 107])
+                self.assertEqual(result["zommer_pages"], [])
+                self.assertEqual(
+                    result["answer_basis"],
+                    "вывод по правилу и указанным источникам",
+                )
+                answer = result["answer"]
+                self.assertIn(
+                    "Да, основания, содержащие медь, существуют", answer
+                )
+                self.assertIn("гидроксид меди(I) CuOH", answer)
+                self.assertIn("гидроксид меди(II) Cu(OH)2", answer)
+                self.assertIn(
+                    "2KOH + FeCl2 = Fe(OH)2 + 2KCl", answer
+                )
+                self.assertIn(
+                    "CuSO4 + 2NaOH = Cu(OH)2 + Na2SO4", answer
+                )
+                self.assertIn(
+                    "CuSO4 + 2KOH = Cu(OH)2 + K2SO4", answer
+                )
+                if "получения оснований" in question:
+                    self.assertIn(
+                        "2Na + 2H2O = 2NaOH + H2", answer
+                    )
+                    self.assertIn("BaO + H2O = Ba(OH)2", answer)
+                else:
+                    self.assertNotIn("2Na + 2H2O", answer)
+                self.assertIn(
+                    "уравнение его получения не приводится", answer
+                )
+                rule_ids = {
+                    step["source"].get("rule_id")
+                    for step in derivation_obj["steps"]
+                    if step["source"].get("type") == "rule"
+                }
+                self.assertIn("RuleSaltAlkaliReaction", rule_ids)
+                self.assertTrue(
+                    any(
+                        step["kind"] == "computation"
+                        and "CuSO4" in step["statement"]
+                        for step in derivation_obj["steps"]
+                    )
+                )
+
+        for question in (
+            "Существует ли основание, содержащее медь?",
+            "Какие основания содержат медь?",
+        ):
+            with self.subTest(question=question):
+                result = fast_path.try_fast_answer(question)
+                derivation_obj = self.assert_proven(result)
+                self.assertEqual(
+                    derivation_obj["engine"], "base_preparation_fast_path"
+                )
+                self.assertEqual(result["pages"], [92, 106])
+                self.assertEqual(result["answer_basis"], "цитата учебника")
+                self.assertIn("гидроксид меди(I) CuOH", result["answer"])
+                self.assertIn("гидроксид меди(II) Cu(OH)2", result["answer"])
+                self.assertNotIn("CuSO4", result["answer"])
+
+        general = fast_path.try_fast_answer("Как получают основания?")
+        self.assertIsNotNone(general)
+        self.assertEqual(
+            general["derivation"]["engine"], "base_preparation_fast_path"
+        )
+        self.assertEqual(general["pages"], [107])
+        self.assertIn("2KOH + FeCl2 = Fe(OH)2 + 2KCl", general["answer"])
+        self.assertIn("CuSO4 + 2KOH = Cu(OH)2 + K2SO4", general["answer"])
+        self.assertIn("2Na + 2H2O = 2NaOH + H2", general["answer"])
+        self.assert_proven(general)
+
+    def test_base_preparation_fast_path_for_single_copper_hydroxides(self):
+        cu2 = fast_path.try_fast_answer("Как получить гидроксид меди(II)?")
+        self.assertIsNotNone(cu2)
+        self.assertEqual(
+            cu2["derivation"]["engine"], "base_preparation_fast_path"
+        )
+        self.assertEqual(cu2["pages"], [92, 106, 107])
+        self.assertIn("Гидроксид меди(II) Cu(OH)2", cu2["answer"])
+        self.assertIn("CuSO4 + 2NaOH = Cu(OH)2 + Na2SO4", cu2["answer"])
+        self.assertNotIn("CuOH,", cu2["answer"])
+        self.assert_proven(cu2)
+
+        cu1 = fast_path.try_fast_answer("Как получить гидроксид меди(I)?")
+        self.assertIsNotNone(cu1)
+        self.assertEqual(
+            cu1["derivation"]["engine"], "base_preparation_fast_path"
+        )
+        self.assertEqual(cu1["pages"], [92, 106, 107])
+        self.assertIn("Гидроксид меди(I) CuOH", cu1["answer"])
+        self.assertIn(
+            "уравнение получения не приводится", cu1["answer"]
+        )
+        self.assertNotIn("CuSO4 + 2NaOH", cu1["answer"])
+        self.assert_proven(cu1)
+
+        cuo_water = fast_path.try_fast_answer(
+            "Как получить гидроксид меди(II) из оксида меди(II) и воды"
+        )
+        self.assertIsNotNone(cuo_water)
+        self.assertEqual(
+            cuo_water["derivation"]["engine"], "base_preparation_fast_path"
+        )
+        self.assertEqual(cuo_water["pages"], [92, 102, 106, 107])
+        self.assertIn(
+            "нельзя получить из оксида меди(II) и воды",
+            cuo_water["answer"],
+        )
+        self.assertIn("CuO с водой не реагирует", cuo_water["answer"])
+        self.assertIn("CuSO4 + 2NaOH = Cu(OH)2 + Na2SO4", cuo_water["answer"])
+        self.assertNotIn("CuO + H2O = Cu(OH)2", cuo_water["answer"])
+        self.assert_proven(cuo_water)
+
+        formula_cu1 = fast_path.try_fast_answer(
+            "Какая формула гидроксида меди(I)?"
+        )
+        self.assertIsNotNone(formula_cu1)
+        self.assertIn("CuOH", formula_cu1["answer"])
+        self.assert_proven(formula_cu1)
+        formula_cu2 = fast_path.try_fast_answer(
+            "Какая формула гидроксида меди(II)?"
+        )
+        self.assertIsNotNone(formula_cu2)
+        self.assertIn("Cu(OH)2", formula_cu2["answer"])
+        self.assert_proven(formula_cu2)
+
+    def test_synthesis_fast_path_for_slaked_lime(self):
+        for question in (
+            "Показать формулы получения гашёной извести из негашёной?",
+            "Как получить гашёную известь из негашёной извести?",
+        ):
+            with self.subTest(question=question):
+                result = fast_path.try_fast_answer(question)
+                self.assertIsNotNone(result)
+                self.assertEqual(
+                    result["derivation"]["engine"], "synthesis_fast_path"
+                )
+                self.assertIn("CaO + H2O = Ca(OH)2", result["answer"])
+                self.assertEqual(result["pages"], [91])
+                self.assertEqual(result["zommer_pages"], [])
+                self.assert_proven(result)
+
+        formula = fast_path.try_fast_answer("Какая формула гашёной извести?")
+        self.assertIsNotNone(formula)
+        self.assertIn("Ca(OH)2", formula["answer"])
+        self.assert_proven(formula)
+
+        for question in (
+            "Получение гашёной извести из железа",
+            "Получение гашёной извести из воды",
+        ):
+            with self.subTest(question=question):
+                self.assertIsNone(fast_path.try_fast_answer(question))
+
+    def test_base_fast_path_guards_against_unrelated_questions(self):
+        for question in (
+            "Существует ли вещество, содержащее медь? Показать формулы.",
+            "Существует ли основание, содержащее железо?",
+        ):
+            with self.subTest(question=question):
+                self.assertIsNone(fast_path.try_fast_answer(question))
+
+        copper = fast_path.try_fast_answer("Какая формула меди?")
+        self.assertIsNotNone(copper)
+        self.assertIn("Cu", copper["answer"])
+        self.assert_proven(copper)
+
     def test_all_ontology_rules_have_executable_mapping(self):
         ontology = ontology_module.load_ontology(ONTOLOGY_PATH)
         expected = {entry.local_name for entry in ontology.rules}

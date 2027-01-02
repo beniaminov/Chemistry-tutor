@@ -101,6 +101,20 @@ _NAME_RE = re.compile(
     r"назовите\s+(?:вещество|соединение))",
     re.IGNORECASE,
 )
+_FORMULA_OR_NAME_BLOCK_RE = re.compile(
+    r"(?:"
+    r"\bполучени\w*|\bполучают\b|\bполучить\b|\bсинтез\w*|"
+    r"\bреакц\w*|\bвзаимодейств\w*|\bреагир\w*|\bуравнен\w*|"
+    r"\bсуществу(?:ет|ют)\b|\bесть\s+ли\b|\bсодержащ\w*|"
+    r"\bсодержит\b|\bсодержат\b|\bкласс\w*|"
+    r"\bкакие\b|\bкаких\b|\bсколько\b|\bперечисли\w*"
+    r")",
+    re.IGNORECASE,
+)
+_FORMULA_PLURAL_RE = re.compile(r"\bформул(?:ы|ах|ами)\b", re.IGNORECASE)
+_FORMULA_SINGULAR_QUESTION_RE = re.compile(
+    r"\b(?:какая|какую|какова|чему\s+равна)\s+формула\b", re.IGNORECASE
+)
 
 
 def _is_int(value: Any) -> bool:
@@ -278,16 +292,36 @@ def _local_formula_matches(
         candidates = [uri for uri in candidates if predicate(uri)]
     compact_question = re.sub(r"[()]", "", question)
     found: list[str] = []
-    for uri in candidates:
-        entry = ontology.by_uri.get(uri)
-        local = entry.local_name if entry is not None else _local_name(uri)
-        if len(local) < 2 or not re.fullmatch(r"[A-Z][A-Za-z0-9_]*", local):
-            continue
-        pattern = re.compile(
-            rf"(?<![A-Za-z0-9_]){re.escape(local)}(?![A-Za-z0-9_])"
-        )
-        if pattern.search(question) or pattern.search(compact_question):
-            found.append(uri)
+    for text in (question, compact_question):
+        spans: list[tuple[int, int, str]] = []
+        for uri in candidates:
+            entry = ontology.by_uri.get(uri)
+            local = entry.local_name if entry is not None else _local_name(uri)
+            names = [local]
+            if entry is not None and not entry.is_rule:
+                formula = _ontology_entry_formula(entry)
+                if formula is not None and formula != local:
+                    names.append(formula)
+            for name in names:
+                if len(name) < 2 or not re.fullmatch(
+                    r"[A-Z][A-Za-z0-9_()]*", name
+                ):
+                    continue
+                pattern = re.compile(
+                    rf"(?<![A-Za-z0-9_]){re.escape(name)}(?![A-Za-z0-9_])"
+                )
+                for match in pattern.finditer(text):
+                    spans.append((match.start(), match.end(), uri))
+        for start, end, uri in spans:
+            contained = any(
+                other_uri != uri
+                and other_start <= start
+                and end <= other_end
+                and (other_end - other_start) > (end - start)
+                for other_start, other_end, other_uri in spans
+            )
+            if not contained and uri not in found:
+                found.append(uri)
     return found
 
 
@@ -308,7 +342,11 @@ def _best_individual(
     matches = _ranked_alias_matches(
         question, ontology, individuals, predicate=predicate
     )
-    return matches[0].uri if matches else None
+    if matches:
+        return matches[0].uri
+    return _best_stemic_individual(
+        question, ontology, individuals, predicate=predicate
+    )
 
 
 _CLASS_TOKEN_RE = re.compile(r"[a-zа-я0-9]+")
@@ -1426,33 +1464,65 @@ def _fast_formula_or_name(
     wants_name = bool(_NAME_RE.search(low))
     if not wants_formula and not wants_name:
         return None
+    # A formula/name question must be about one substance, not a multi-part
+    # request about preparation, classes or a list of formulas.
+    if len(re.findall(r"[.!?]", low.strip())) > 1:
+        return None
+    if _FORMULA_OR_NAME_BLOCK_RE.search(low):
+        return None
+    if (
+        wants_formula
+        and _FORMULA_PLURAL_RE.search(low)
+        and not _FORMULA_SINGULAR_QUESTION_RE.search(low)
+    ):
+        return None
     individual_uri = _best_individual(question, ontology, individuals)
     if individual_uri is None:
         return None
     ind_label = _label_for(individual_uri, graph, ontology)
     ind_local = _local_name(individual_uri)
+    entry = ontology.by_uri.get(individual_uri)
+    ind_formula = (
+        _ontology_entry_formula(entry) if entry is not None else None
+    ) or ind_local
 
     if wants_formula:
         answer = (
-            f"Химическая формула вещества «{ind_label}» — {ind_local}."
+            f"Химическая формула вещества «{ind_label}» — {ind_formula}."
         )
-        statement = (
-            f"В онтологии вещество «{ind_label}» представлено локальным "
-            f"именем (формулой) {ind_local}."
-        )
+        if ind_formula == ind_local:
+            statement = (
+                f"В онтологии вещество «{ind_label}» представлено локальным "
+                f"именем (формулой) {ind_formula}."
+            )
+            reason = "Формула взята из локального имени индивида онтологии."
+        else:
+            statement = (
+                f"В онтологии вещество «{ind_label}» представлено локальным "
+                f"именем {ind_local}; его химическая формула — {ind_formula}."
+            )
+            reason = (
+                "Формула приведена к каноническому виду по подписи и "
+                "локальному имени индивида онтологии."
+            )
         source = ontology_source(
             individual_uri,
             label=ind_label,
             predicate="rdfs:label",
-            value=ind_local,
+            value=ind_formula,
         )
-        reason = "Формула взята из локального имени индивида онтологии."
     else:
-        answer = f"Вещество {ind_local} называется «{ind_label}»."
-        statement = (
-            f"В онтологии индивид {ind_local} имеет подпись «{ind_label}» "
-            "(rdfs:label)."
-        )
+        answer = f"Вещество {ind_formula} называется «{ind_label}»."
+        if ind_formula == ind_local:
+            statement = (
+                f"В онтологии индивид {ind_local} имеет подпись «{ind_label}» "
+                "(rdfs:label)."
+            )
+        else:
+            statement = (
+                f"В онтологии индивид {ind_local} (формула {ind_formula}) "
+                f"имеет подпись «{ind_label}» (rdfs:label)."
+            )
         source = ontology_source(
             individual_uri,
             label=ind_label,
@@ -2151,6 +2221,8 @@ _COMMON_NAME_PATTERNS: tuple[tuple[str, str], ...] = (
     (r"\bгидроксид\w*\s+лити\w*\b", "LiOH"),
     (r"\bгидроксид\w*\s+кальци\w*\b", "Ca(OH)2"),
     (r"\bгашен\w*\s+извест\w*\b", "Ca(OH)2"),
+    (r"\bгидроксид\w*\s+мед\w*\s*(?:\(\s*i\s*\)|\bi\b)", "CuOH"),
+    (r"\bгидроксид\w*\s+мед\w*\s*(?:\(\s*ii\s*\)|\bii\b)", "Cu(OH)2"),
     (r"\bгидроксид\w*\s+мед\w*\b", "Cu(OH)2"),
     (r"\bоксид\w*\s+серы\s*(?:\(\s*vi\s*\)|\bvi\b)", "SO3"),
     (r"\bвысш\w*\s+оксид\w*\s+серы\b", "SO3"),
@@ -3968,7 +4040,7 @@ _SYNTH_SOURCE_ALIASES: tuple[tuple[str, str], ...] = (
     (r"\bуглекисл\w*\s+газ\w*", "CO2"),
     (r"\bдиоксид\s+углерода\b", "CO2"),
     (r"\bоксид\s+серы\b", "SO3"),
-    (r"\bоксид\s+кальци\w*\b", "CaO"),
+    (r"\bоксид\w*\s+кальци\w*\b", "CaO"),
 )
 _SYNTH_TARGET_PATTERNS: tuple[tuple[str, str], ...] = (
     (r"\bсероводородн\w*\s+кислот\w*", "H2S"),
@@ -3999,7 +4071,9 @@ _SYNTH_STAGE_EXPLANATIONS: dict[tuple[tuple[str, ...], tuple[str, ...]], str] = 
         "Углекислый газ реагирует с водой с образованием угольной кислоты (H2CO3)."
     ),
     (("CaO", "H2O"), ("Ca(OH)2",)): (
-        "Оксид кальция реагирует с водой с образованием гидроксида кальция (Ca(OH)2)."
+        "Оксид кальция (негашёная известь) реагирует с водой с образованием "
+        "гидроксида кальция — гашёной извести (Ca(OH)2); реакцию называют "
+        "гашением извести."
     ),
     (("P", "O2"), ("P2O5",)): (
         "Фосфор сгорает в кислороде с образованием оксида фосфора(V) (P2O5)."
@@ -4018,12 +4092,16 @@ _SYNTH_DEFAULT_SOURCES: dict[str, tuple[str, ...]] = {
     "H3PO4": ("P",),
     "H2CO3": ("CO2",),
     "HCl": ("Cl2", "H2"),
+    "Ca(OH)2": ("CaO",),
 }
 _SYNTH_STAGE_TEXTBOOK_QUOTES: dict[
     tuple[tuple[str, ...], tuple[str, ...]], list[tuple[int, str]]
 ] = {
     (("P", "O2"), ("P2O5",)): [(51, "4P + 5O2 = 2P2O5")],
     (("P2O5", "H2O"), ("H3PO4",)): [(51, "P2O5 + 3H2O = 2H3PO4")],
+    (("CaO", "H2O"), ("Ca(OH)2",)): [
+        (91, "CaO + H2O = Ca(OH)2"),
+    ],
     (("H2", "Cl2"), ("HCl",)): [
         (110, "H2 + Cl2 = 2HCl"),
         (
@@ -4049,6 +4127,281 @@ def _synth_target_formula(text: str) -> str | None:
         if re.search(pattern, text, re.IGNORECASE):
             return formula
     return None
+
+
+def _ontology_entry_formula(entry) -> str | None:
+    """Return the canonical chemical formula for an ontology individual."""
+    for label in (*entry.labels, *entry.alt_labels):
+        formulas = _extract_formulas(label)
+        if formulas:
+            return formulas[0][0]
+    local = entry.local_name
+    if not re.fullmatch(r"[A-Za-z0-9()]+", local):
+        return None
+    try:
+        counts = chemistry.parse_formula(local)
+    except chemistry.ChemicalReasoningError:
+        return None
+    if len(counts) >= 2 or re.search(r"\d", local):
+        return local
+    return None
+
+
+_SYNTH_TOKEN_RE = re.compile(r"[A-Za-zА-Яа-яЁё0-9₀-₉]+")
+_SYNTH_IZ_RE = re.compile(
+    r"(?<![A-Za-zА-Яа-яЁё-])из(?![A-Za-zА-Яа-яЁё-])",
+    re.IGNORECASE,
+)
+
+
+def _stemic_tokens_with_spans(text: str) -> list[tuple[int, int, str]]:
+    normalized = normalize_yo(text)
+    return [
+        (match.start(), match.end(), _class_token_stem(match.group(0)))
+        for match in _SYNTH_TOKEN_RE.finditer(normalized)
+    ]
+
+
+def _ontology_stemic_mentions(
+    text: str,
+    ontology,
+    individuals: set[str] | None = None,
+) -> list[tuple[int, int, str]]:
+    """Match ontology labels/altLabels by token stems, including ellipsis.
+
+    Multiword aliases are matched as inflected token sequences.  A two-word
+    alias may also be shortened to its first word ("гашёная" for "гашёная
+    известь") when that first word is unique among ontology aliases and the
+    head word is Cyrillic, so formula-like labels such as "Сера S₈" are not
+    turned into ambiguous ellipses.
+    """
+    tokens = _stemic_tokens_with_spans(text)
+    if not tokens:
+        return []
+    stems = [stem for _, _, stem in tokens]
+    alias_specs: list[tuple[tuple[str, ...], str]] = []
+    ellipsis_candidates: list[tuple[str, str]] = []
+    prefix_formulas: dict[str, set[str]] = {}
+    seen_aliases: set[tuple[tuple[str, ...], str]] = set()
+    for entry in ontology.entries:
+        if entry.is_rule:
+            continue
+        if individuals is not None and entry.uri not in individuals:
+            continue
+        formula = _ontology_entry_formula(entry)
+        if formula is None:
+            continue
+        for label in (*entry.labels, *entry.alt_labels):
+            for variant in _alias_variants(label):
+                raw_tokens = _SYNTH_TOKEN_RE.findall(
+                    normalize_yo(variant).lower()
+                )
+                if len(raw_tokens) < 2:
+                    continue
+                alias_stems = tuple(
+                    _class_token_stem(token) for token in raw_tokens
+                )
+                if "веществ" in alias_stems:
+                    continue
+                key = (alias_stems, formula)
+                if key in seen_aliases:
+                    continue
+                seen_aliases.add(key)
+                alias_specs.append((alias_stems, formula))
+                prefix_formulas.setdefault(alias_stems[0], set()).add(formula)
+                if len(raw_tokens) == 2 and re.fullmatch(
+                    r"[а-я]+", raw_tokens[1]
+                ):
+                    ellipsis_candidates.append((alias_stems[0], formula))
+    ellipsis_specs: dict[str, str] = {}
+    for prefix_stem, formula in ellipsis_candidates:
+        if len(prefix_formulas.get(prefix_stem, set())) != 1:
+            continue
+        ellipsis_specs.setdefault(prefix_stem, formula)
+
+    spans: list[tuple[int, int, str]] = []
+    for alias_stems, formula in alias_specs:
+        width = len(alias_stems)
+        if width > len(stems):
+            continue
+        for index in range(len(stems) - width + 1):
+            if tuple(stems[index : index + width]) == alias_stems:
+                spans.append(
+                    (
+                        tokens[index][0],
+                        tokens[index + width - 1][1],
+                        formula,
+                    )
+                )
+    for index, (start, end, stem) in enumerate(tokens):
+        formula = ellipsis_specs.get(stem)
+        if formula is not None:
+            spans.append((start, end, formula))
+    return spans
+
+
+def _best_stemic_individual(
+    question: str,
+    ontology,
+    individuals: set[str],
+    *,
+    predicate: Callable[[str], bool] | None = None,
+) -> str | None:
+    """Resolve ontology individuals by inflected labels/altLabels and ellipsis."""
+    mentions = _ontology_stemic_mentions(question, ontology, individuals)
+    if not mentions:
+        return None
+    formula_to_uris: dict[str, list[str]] = {}
+    for uri in sorted(individuals):
+        if predicate is not None and not predicate(uri):
+            continue
+        entry = ontology.by_uri.get(uri)
+        if entry is None or entry.is_rule:
+            continue
+        formula = _ontology_entry_formula(entry)
+        if formula is not None:
+            formula_to_uris.setdefault(formula, []).append(uri)
+    best_by_uri: dict[str, int] = {}
+    for start, end, formula in mentions:
+        uris = formula_to_uris.get(formula, [])
+        if len(uris) != 1:
+            continue
+        uri = uris[0]
+        best_by_uri[uri] = max(best_by_uri.get(uri, 0), end - start)
+    if not best_by_uri:
+        return None
+    max_length = max(best_by_uri.values())
+    winners = [
+        uri for uri, length in best_by_uri.items() if length == max_length
+    ]
+    return winners[0] if len(winners) == 1 else None
+
+
+def _synthesis_mentions(
+    question: str,
+    ontology,
+    individuals: set[str],
+) -> list[tuple[int, int, str]]:
+    """Collect non-overlapping substance mentions with source positions."""
+    text = normalize_yo(question)
+    raw: list[tuple[int, int, int, str]] = []
+    for start, end, formula, _counts in _extract_formula_spans(question):
+        raw.append((0, start, end, formula))
+    for priority, patterns in (
+        (1, _SYNTH_TARGET_PATTERNS),
+        (2, _SYNTH_SOURCE_ALIASES),
+    ):
+        for pattern, formula in patterns:
+            for match in re.finditer(pattern, text, re.IGNORECASE):
+                raw.append((priority, match.start(), match.end(), formula))
+    for start, end, formula in _ontology_stemic_mentions(
+        text, ontology, individuals
+    ):
+        raw.append((3, start, end, formula))
+    raw.sort(
+        key=lambda item: (
+            -(item[2] - item[1]),
+            item[0],
+            item[1],
+            item[3],
+        )
+    )
+    selected: list[tuple[int, int, str]] = []
+    for _priority, start, end, formula in raw:
+        if any(
+            not (end <= selected_end or start >= selected_start)
+            for selected_start, selected_end, _ in selected
+        ):
+            continue
+        selected.append((start, end, formula))
+    selected.sort(key=lambda item: (item[0], item[1]))
+    return selected
+
+
+def _synthesis_roles(
+    text: str,
+    mentions: list[tuple[int, int, str]],
+    target_hint: str | None,
+) -> tuple[str, set[str], bool] | None:
+    """Split mentions into the synthesis target and source substances."""
+
+    def unique_formulas(items: list[tuple[int, int, str]]) -> list[str]:
+        result: list[str] = []
+        for _, _, formula in items:
+            if formula not in result:
+                result.append(formula)
+        return result
+
+    iz_match = _SYNTH_IZ_RE.search(text)
+    if iz_match is None:
+        unique = unique_formulas(mentions)
+        if target_hint is not None and target_hint in unique:
+            target = target_hint
+        elif len(unique) == 1:
+            target = unique[0]
+        elif target_hint is not None:
+            target = target_hint
+        else:
+            return None
+        return target, {formula for formula in unique if formula != target}, False
+
+    iz_start, iz_end = iz_match.span()
+    triggers = list(_SYNTH_TRIGGER_RE.finditer(text))
+    after_triggers = [match for match in triggers if match.start() >= iz_end]
+    if after_triggers:
+        trigger = after_triggers[0]
+        source_mentions = [
+            mention
+            for mention in mentions
+            if mention[0] >= iz_end and mention[1] <= trigger.start()
+        ]
+        target_mentions = [
+            mention
+            for mention in mentions
+            if mention[1] <= iz_start or mention[0] >= trigger.end()
+        ]
+    else:
+        target_mentions = [
+            mention for mention in mentions if mention[1] <= iz_start
+        ]
+        after_mentions = [
+            mention for mention in mentions if mention[0] >= iz_end
+        ]
+        if target_mentions:
+            source_mentions = after_mentions
+        else:
+            unique_after = unique_formulas(after_mentions)
+            if len(unique_after) < 2:
+                return None
+            target_formula = after_mentions[-1][2]
+            target_mentions = [
+                mention
+                for mention in after_mentions
+                if mention[2] == target_formula
+            ]
+            source_mentions = [
+                mention
+                for mention in after_mentions
+                if mention[2] != target_formula
+            ]
+    source_formulas = set(unique_formulas(source_mentions))
+    if not source_formulas:
+        return None
+    target_candidates = unique_formulas(target_mentions)
+    if len(target_candidates) == 1:
+        target = target_candidates[0]
+    elif len(target_candidates) > 1:
+        if target_hint in target_candidates:
+            target = target_hint
+        else:
+            return None
+    elif target_hint is not None and target_hint not in source_formulas:
+        target = target_hint
+    else:
+        return None
+    if target in source_formulas:
+        return None
+    return target, source_formulas, True
 
 
 def _synth_stage_plan(target: str, sources: set[str]):
@@ -4112,29 +4465,22 @@ def _fast_synthesis(
     if not _SYNTH_TRIGGER_RE.search(low):
         return None
     text = normalize_yo(question)
-    target = _synth_target_formula(text)
-    sources: set[str] = set()
-    for pattern, formula in _SYNTH_SOURCE_ALIASES:
-        if re.search(pattern, text, re.IGNORECASE):
-            sources.add(formula)
+    mentions = _synthesis_mentions(question, ontology, individuals)
+    roles = _synthesis_roles(text, mentions, _synth_target_formula(text))
+    if roles is None:
+        return None
+    target, sources, has_iz = roles
     if "S" in sources and re.search(
-        r"\b(?:оксид|диоксид|триоксид)\w*\s+серы", text
+        r"\b(?:оксид|диоксид|триоксид)\w*\s+серы",
+        text,
+        re.IGNORECASE,
     ):
         sources.discard("S")
-    formulas = _extract_formulas(question)
-    if target is None:
-        candidates = [formula for formula, _ in formulas if formula not in sources]
-        if len(candidates) != 1:
-            return None
-        target = candidates[0]
-    for formula, _counts in formulas:
-        if formula != target:
-            sources.add(formula)
     if target is None:
         return None
     used_defaults = False
     if not sources:
-        if re.search(r"\bиз\s+\S", text, re.IGNORECASE):
+        if has_iz:
             return None
         default_sources = _SYNTH_DEFAULT_SOURCES.get(target)
         if not default_sources:
@@ -4294,6 +4640,560 @@ def _fast_synthesis(
         derivation=derivation,
     )
 
+_BASE_PREP_TRIGGER_RE = re.compile(
+    r"\b(?:получени\w*|получают|получается|получаются|получить|получу|"
+    r"получим|способы?\s+получения|формул\w*\s+получения)\b",
+    re.IGNORECASE,
+)
+_BASE_EXISTENCE_RE = re.compile(
+    r"\b(?:существует|существуют|есть\s+ли|имеется|имеются|содержащ\w*|"
+    r"содержит|содержат|какие\s+(?:\w+\s+){0,2}основан\w*|"
+    r"какое\s+(?:\w+\s+){0,2}основан\w*)\b",
+    re.IGNORECASE,
+)
+_BASE_WORD_RE = re.compile(
+    r"\bосновани(?:е|я|ю|ем|и|й|ям|ями|ях)\b|\bгидроксид\w*\b",
+    re.IGNORECASE,
+)
+_BASE_GENERAL_RE = re.compile(
+    r"\bосновани(?:я|й|ям|ями|ях)\b",
+    re.IGNORECASE,
+)
+_BASE_ROMAN_I_RE = re.compile(
+    r"\(\s*i\s*\)|\bмед[иь]\w*\s+i\b", re.IGNORECASE
+)
+_BASE_ROMAN_II_RE = re.compile(
+    r"\(\s*ii\s*\)|\bмед[иь]\w*\s+ii\b", re.IGNORECASE
+)
+_BASE_QUOTES: dict[str, tuple[int, str]] = {
+    "cu_formulas": (
+        106,
+        "CuOH — гидроксид меди(I); Cu(OH)2 — гидроксид меди(II).",
+    ),
+    "cu_insoluble": (
+        92,
+        (
+            "Нерастворимые в воде основания, например гидроксид железа(II) "
+            "Fe(OH)2 и гидроксид хрома(II) Cr(OH)2, гидроксид меди(I) CuOH "
+            "и гидроксид меди(II) Cu(OH)2, не изменяют окраску индикаторов."
+        ),
+    ),
+    "base_methods_alkali": (
+        107,
+        (
+            "В лабораторных условиях щёлочи можно получить взаимодействием "
+            "металлов IА- или IIА-групп (начиная с Ca) или их оксидов с водой"
+        ),
+    ),
+    "base_methods_insoluble": (
+        107,
+        (
+            "Нерастворимые основания получают реакцией обмена между "
+            "растворами щёлочи и соли соответствующего металла"
+        ),
+    ),
+    "cuo_water_no": (
+        102,
+        (
+            "Получить таким способом гидроксид меди(II) нельзя, так как он "
+            "нерастворим в воде"
+        ),
+    ),
+}
+
+
+def _append_base_quote_step(
+    steps: list[dict],
+    quotes: list[dict],
+    key: str,
+    *,
+    chunk_suffix: str = "",
+) -> None:
+    page, text = _BASE_QUOTES[key]
+    chunk_id = f"base_preparation:{key}{chunk_suffix}"
+    steps.append(
+        make_step(
+            "quote",
+            f"Учебник 8 класса, с. {page}: «{text}».",
+            textbook_source(page, text, chunk_id=chunk_id),
+        )
+    )
+    quotes.append(
+        {
+            "text": text,
+            "page": page,
+            "chunk_id": chunk_id,
+            "source_type": "textbook",
+        }
+    )
+
+
+def _base_candidates(
+    ontology,
+    graph,
+    individuals: set[str],
+    symbol: str,
+) -> list[tuple[str, str, str, int]]:
+    element_uri = str(CHEM[symbol])
+    result: list[tuple[str, str, str, int]] = []
+    for uri in sorted(individuals):
+        entry = ontology.by_uri.get(uri)
+        if entry is None or entry.is_rule:
+            continue
+        if not _types_include(graph, uri, "Base"):
+            continue
+        elements = {
+            str(obj)
+            for obj in graph.objects(
+                URIRef(uri), CHEM.hasConstituentElement
+            )
+        }
+        if element_uri not in elements:
+            continue
+        formula = _ontology_entry_formula(entry)
+        if formula is None:
+            continue
+        try:
+            counts = chemistry.parse_formula(formula)
+        except chemistry.ChemicalReasoningError:
+            continue
+        parts = _base_parts(formula, counts, graph)
+        if parts is None:
+            continue
+        label = entry.labels[0] if entry.labels else entry.local_name
+        result.append((uri, label, formula, parts["oh_count"]))
+    return result
+
+
+def _base_target_symbol(low: str, metals: list[str]) -> str | None:
+    if len(metals) == 1:
+        return metals[0]
+    if "Cu" in metals and re.search(
+        r"\bгидроксид\w*\s+мед\w*|\bмедн\w*\s+основан\w*|"
+        r"\bоснован\w*[^.!?]{0,50}\bмед\w*",
+        low,
+        re.IGNORECASE,
+    ):
+        return "Cu"
+    return None
+
+
+def _base_valence_filter(low: str) -> int | None:
+    if _BASE_ROMAN_II_RE.search(low):
+        return 2
+    if _BASE_ROMAN_I_RE.search(low):
+        return 1
+    return None
+
+
+def _balanced_base_equation(
+    reactants: list[str], products: list[str]
+) -> tuple[str, str] | None:
+    result = _balance_predicted_reaction(reactants, products)
+    if result is None:
+        return None
+    _balanced, equation_text, atom_counts_text = result
+    return equation_text, atom_counts_text
+
+
+def _append_base_computation(
+    steps: list[dict],
+    caption: str,
+    equation: tuple[str, str],
+) -> None:
+    equation_text, atom_counts_text = equation
+    statement = (
+        f"{caption}: {equation_text}. Проверка сохранения атомов: "
+        f"{atom_counts_text}."
+    )
+    steps.append(make_step("computation", statement, computation_source(statement)))
+
+
+def _general_bases_answer(question: str, ontology) -> dict | None:
+    equation_specs = (
+        (
+            "na_water",
+            ["Na", "H2O"],
+            ["NaOH", "H2"],
+            "Получение щёлочи взаимодействием активного металла с водой",
+        ),
+        (
+            "bao_water",
+            ["BaO", "H2O"],
+            ["Ba(OH)2"],
+            "Получение щёлочи взаимодействием основного оксида с водой",
+        ),
+        (
+            "fe_exchange",
+            ["KOH", "FeCl2"],
+            ["Fe(OH)2", "KCl"],
+            "Получение нерастворимого основания обменом щёлочи с солью",
+        ),
+        (
+            "cu_exchange",
+            ["CuSO4", "KOH"],
+            ["Cu(OH)2", "K2SO4"],
+            "Получение гидроксида меди(II) обменом щёлочи с солью",
+        ),
+    )
+    equations: dict[str, tuple[str, str]] = {}
+    for key, reactants, products, _caption in equation_specs:
+        equation = _balanced_base_equation(reactants, products)
+        if equation is None:
+            return None
+        equations[key] = equation
+
+    steps: list[dict] = []
+    quotes: list[dict] = []
+    _append_base_quote_step(steps, quotes, "base_methods_alkali")
+    _append_base_quote_step(steps, quotes, "base_methods_insoluble")
+    rule_quotes = _append_rule_evidence_steps(
+        steps, ["RuleSaltAlkaliReaction"], ontology
+    )
+    if rule_quotes is None:
+        return None
+    quotes.extend(rule_quotes)
+    for key, _reactants, _products, caption in equation_specs:
+        _append_base_computation(steps, caption, equations[key])
+
+    answer = (
+        "Основания получают двумя способами (учебник, с. 107):\n"
+        "1. Щёлочи (растворимые основания) — взаимодействием активных "
+        "металлов IА- и IIА-групп (начиная с Ca) или их оксидов с водой: "
+        f"{equations['na_water'][0]}; {equations['bao_water'][0]}.\n"
+        "2. Нерастворимые основания — реакцией обмена между растворами "
+        "щёлочи и растворимой соли соответствующего металла: "
+        f"{equations['fe_exchange'][0]}; например, "
+        f"{equations['cu_exchange'][0]}."
+    )
+    explanation = (
+        "Щёлочи получают из активных металлов или их оксидов и воды; "
+        "нерастворимые основания — обменом раствора щёлочи с растворимой "
+        "солью соответствующего металла."
+    )
+    premises = list(range(1, len(steps) + 1))
+    steps.append(
+        make_step(
+            "conclusion",
+            answer,
+            derivation_source(premises),
+            premises=premises,
+        )
+    )
+    derivation = build_derivation(
+        "base_preparation_fast_path",
+        steps,
+        reason=(
+            "Способы получения оснований подтверждены цитатами учебника и "
+            "правилом обмена соли со щёлочью; уравнения сбалансированы."
+        ),
+    )
+    uris: list[str] = []
+    for candidate in (
+        str(CHEM.Base),
+        str(CHEM.NaOH),
+        str(CHEM.CuSO4),
+        str(CHEM.CuOH),
+        str(CHEM.CuOH2),
+        _rule_uri("RuleSaltAlkaliReaction"),
+    ):
+        if candidate in ontology.by_uri and candidate not in uris:
+            uris.append(candidate)
+    return _finalize_fast(
+        question,
+        definition="",
+        answer=answer,
+        explanation=explanation,
+        quotes=quotes,
+        ontology_uris=uris,
+        derivation=derivation,
+    )
+
+
+def _copper_bases_answer(
+    question: str,
+    low: str,
+    ontology,
+    graph,
+    individuals: set[str],
+    *,
+    has_prep: bool,
+) -> dict | None:
+    candidates = _base_candidates(ontology, graph, individuals, "Cu")
+    valence = _base_valence_filter(low)
+    if valence is not None:
+        candidates = [item for item in candidates if item[3] == valence]
+    if not candidates:
+        return None
+    has_cu1 = any(item[2] == "CuOH" for item in candidates)
+    has_cu2 = any(item[2] == "Cu(OH)2" for item in candidates)
+    general_request = bool(_BASE_GENERAL_RE.search(low))
+    impossible_cuo_water = bool(
+        has_prep
+        and re.search(r"оксид\w*\s+мед\w*", low, re.IGNORECASE)
+        and re.search(r"\bвод[аыуеой]\b", low, re.IGNORECASE)
+    )
+
+    equation_specs: list[
+        tuple[str, list[str], list[str], str]
+    ] = []
+    if has_prep:
+        equation_specs.append(
+            (
+                "fe_exchange",
+                ["KOH", "FeCl2"],
+                ["Fe(OH)2", "KCl"],
+                "Обмен щёлочи с растворимой солью (общий пример)",
+            )
+        )
+        if has_cu2:
+            equation_specs.extend(
+                [
+                    (
+                        "cu_naoh",
+                        ["CuSO4", "NaOH"],
+                        ["Cu(OH)2", "Na2SO4"],
+                        "Получение гидроксида меди(II) обменом сульфата меди(II) со щёлочью",
+                    ),
+                    (
+                        "cu_koh",
+                        ["CuSO4", "KOH"],
+                        ["Cu(OH)2", "K2SO4"],
+                        "Получение гидроксида меди(II) обменом сульфата меди(II) с гидроксидом калия",
+                    ),
+                ]
+            )
+        if general_request:
+            equation_specs.extend(
+                [
+                    (
+                        "na_water",
+                        ["Na", "H2O"],
+                        ["NaOH", "H2"],
+                        "Получение щёлочи взаимодействием активного металла с водой",
+                    ),
+                    (
+                        "bao_water",
+                        ["BaO", "H2O"],
+                        ["Ba(OH)2"],
+                        "Получение щёлочи взаимодействием основного оксида с водой",
+                    ),
+                ]
+            )
+    equations: dict[str, tuple[str, str]] = {}
+    for key, reactants, products, _caption in equation_specs:
+        equation = _balanced_base_equation(reactants, products)
+        if equation is None:
+            return None
+        equations[key] = equation
+
+    steps: list[dict] = []
+    quotes: list[dict] = []
+    _append_base_quote_step(steps, quotes, "cu_formulas")
+    _append_base_quote_step(steps, quotes, "cu_insoluble")
+    for uri, label, formula, _oh in candidates:
+        statement = (
+            f"В онтологии вещество «{label}» имеет формулу {formula} и "
+            "относится к классу «Основание»."
+        )
+        source = ontology_source(
+            uri,
+            label=label,
+            predicate="rdf:type",
+            object_uri=str(CHEM.Base),
+        )
+        source.update(_entry_annotation_kwargs(uri, ontology))
+        steps.append(make_step("ontology", statement, source))
+
+    if has_prep:
+        _append_base_quote_step(steps, quotes, "base_methods_insoluble")
+        if general_request:
+            _append_base_quote_step(steps, quotes, "base_methods_alkali")
+        if impossible_cuo_water:
+            _append_base_quote_step(steps, quotes, "cuo_water_no")
+        rule_quotes = _append_rule_evidence_steps(
+            steps, ["RuleSaltAlkaliReaction"], ontology
+        )
+        if rule_quotes is None:
+            return None
+        quotes.extend(rule_quotes)
+        for key, _reactants, _products, caption in equation_specs:
+            _append_base_computation(steps, caption, equations[key])
+
+    def lower_first(text: str) -> str:
+        return text[:1].lower() + text[1:] if text else text
+
+    bases_text = ", ".join(
+        f"{lower_first(label)} {formula}"
+        for _uri, label, formula, _oh in candidates
+    )
+    if has_prep:
+        lines: list[str] = []
+        if impossible_cuo_water:
+            lines.append(
+                "Гидроксид меди(II) нельзя получить из оксида меди(II) и воды: "
+                "CuO с водой не реагирует, а гидроксид меди(II) нерастворим "
+                "в воде (учебник, с. 102)."
+            )
+            lines.append(
+                f"Основания, содержащие медь: {bases_text}. Они относятся "
+                "к нерастворимым в воде основаниям."
+            )
+        elif valence is not None and len(candidates) == 1:
+            label, formula = candidates[0][1], candidates[0][2]
+            lines.append(
+                f"{label} {formula} — нерастворимое в воде основание."
+            )
+        else:
+            lines.append(
+                f"Да, основания, содержащие медь, существуют: {bases_text}. "
+                "Они относятся к нерастворимым в воде основаниям."
+            )
+        lines.append("Способы получения оснований (учебник, с. 107):")
+        lines.append(
+            "• нерастворимые основания получают реакцией обмена между "
+            "растворами щёлочи и растворимой соли соответствующего металла "
+            f"(общий пример: {equations['fe_exchange'][0]})."
+        )
+        if has_cu2:
+            lines.append(
+                "• для гидроксида меди(II): "
+                f"{equations['cu_naoh'][0]}; {equations['cu_koh'][0]} "
+                "(пример учебника, с. 107)."
+            )
+        if has_cu1:
+            if has_cu2 and valence is None:
+                lines.append(
+                    "• гидроксид меди(I) CuOH также указан в учебнике как "
+                    "нерастворимое основание (с. 92, 106); уравнение его "
+                    "получения не приводится."
+                )
+            else:
+                lines.append(
+                    "• для гидроксида меди(I) CuOH в учебнике приведены "
+                    "формула и название (с. 106), но уравнение получения "
+                    "не приводится."
+                )
+        if general_request:
+            lines.append(
+                "• щёлочи получают взаимодействием активных металлов IА- и "
+                "IIА-групп (начиная с Ca) или их оксидов с водой: "
+                f"{equations['na_water'][0]}; {equations['bao_water'][0]}."
+            )
+        answer = "\n".join(lines)
+    else:
+        answer = (
+            f"Да, основания, содержащие медь, существуют: {bases_text}. "
+            "Они относятся к нерастворимым в воде основаниям."
+        )
+    if has_cu1 and has_cu2:
+        explanation = (
+            "Гидроксиды меди(I) и меди(II) нерастворимы в воде; нерастворимые "
+            "основания получают обменом щёлочи с растворимой солью меди."
+        )
+    elif has_cu2:
+        explanation = (
+            "Гидроксид меди(II) нерастворим в воде; нерастворимые основания "
+            "получают обменом щёлочи с растворимой солью меди."
+        )
+    else:
+        explanation = (
+            "Гидроксид меди(I) нерастворим в воде; общий способ получения "
+            "нерастворимых оснований — обмен щёлочи с растворимой солью."
+        )
+    premises = list(range(1, len(steps) + 1))
+    steps.append(
+        make_step(
+            "conclusion",
+            answer,
+            derivation_source(premises),
+            premises=premises,
+        )
+    )
+    derivation = build_derivation(
+        "base_preparation_fast_path",
+        steps,
+        reason=(
+            "Наличие оснований меди установлено по формулам и цитатам "
+            "учебника; уравнения получения сбалансированы по атомам."
+            if has_prep
+            else "Наличие и состав оснований меди подтверждены цитатами "
+            "учебника и онтологией."
+        ),
+    )
+    uris: list[str] = []
+    for uri, _label, _formula, _oh in candidates:
+        if uri not in uris:
+            uris.append(uri)
+    for candidate in (
+        str(CHEM.Base),
+        str(CHEM.Cu),
+        str(CHEM.CuSO4),
+        str(CHEM.NaOH),
+        _rule_uri("RuleSaltAlkaliReaction"),
+    ):
+        if (
+            has_prep
+            and candidate in ontology.by_uri
+            and candidate not in uris
+        ):
+            uris.append(candidate)
+    return _finalize_fast(
+        question,
+        definition="",
+        answer=answer,
+        explanation=explanation,
+        quotes=quotes,
+        ontology_uris=uris,
+        derivation=derivation,
+    )
+
+
+def _fast_base_preparation(
+    question: str,
+    low: str,
+    ontology,
+    graph,
+    individuals: set[str],
+) -> dict | None:
+    if not _BASE_WORD_RE.search(low):
+        return None
+    has_prep = bool(_BASE_PREP_TRIGGER_RE.search(low))
+    has_existence = bool(_BASE_EXISTENCE_RE.search(low))
+    if not has_prep and not has_existence:
+        return None
+    elements = {
+        uri
+        for uri in individuals
+        if _types_include(graph, uri, "ChemicalElement")
+    }
+    metal_symbols: list[str] = []
+    for uri in _element_uris_in_question(
+        question, ontology, graph, elements
+    ):
+        symbol = _local_name(uri)
+        if (
+            _element_kind(symbol, graph) == "metal"
+            and symbol not in metal_symbols
+        ):
+            metal_symbols.append(symbol)
+    target_symbol = _base_target_symbol(low, metal_symbols)
+    if target_symbol is None:
+        if metal_symbols or not has_prep:
+            return None
+        return _general_bases_answer(question, ontology)
+    if target_symbol != "Cu":
+        return None
+    return _copper_bases_answer(
+        question,
+        low,
+        ontology,
+        graph,
+        individuals,
+        has_prep=has_prep,
+    )
+
+
 def _fast_ontology_facts(
     question: str,
     ontology,
@@ -4344,6 +5244,11 @@ def _fast_ontology_facts(
     )
     if formula_classification is not None:
         return formula_classification
+    bases_answer = _fast_base_preparation(
+        question, low, ontology, graph, individuals
+    )
+    if bases_answer is not None:
+        return bases_answer
 
     if _COMPOSITION_RE.search(low):
         return _fast_composition(question, ontology, graph, individuals)

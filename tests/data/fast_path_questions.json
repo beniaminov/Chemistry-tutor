@@ -250,6 +250,110 @@
       "zommer_pages": []
     },
     {
+      "id": "fp24",
+      "category": "base_preparation",
+      "question": "Существует ли  основания, содержащее медь? Как они получаются. Показать формулы получения оснований.",
+      "expected": "answer",
+      "engine": "base_preparation_fast_path",
+      "must_contain": [
+        "Да, основания, содержащие медь, существуют",
+        "гидроксид меди(I) CuOH",
+        "гидроксид меди(II) Cu(OH)2",
+        "2KOH + FeCl2 = Fe(OH)2 + 2KCl",
+        "CuSO4 + 2NaOH = Cu(OH)2 + Na2SO4",
+        "CuSO4 + 2KOH = Cu(OH)2 + K2SO4",
+        "2Na + 2H2O = 2NaOH + H2",
+        "BaO + H2O = Ba(OH)2",
+        "уравнение его получения не приводится"
+      ],
+      "explanation_contains": [
+        "Гидроксиды меди(I) и меди(II) нерастворимы в воде"
+      ],
+      "textbook_pages": [92, 106, 107],
+      "zommer_pages": []
+    },
+    {
+      "id": "fp25",
+      "category": "base_preparation",
+      "question": "Существует ли основание, содержащее медь?",
+      "expected": "answer",
+      "engine": "base_preparation_fast_path",
+      "must_contain": [
+        "Да, основания, содержащие медь, существуют",
+        "гидроксид меди(I) CuOH",
+        "гидроксид меди(II) Cu(OH)2",
+        "нерастворимым в воде основаниям"
+      ],
+      "textbook_pages": [92, 106],
+      "zommer_pages": []
+    },
+    {
+      "id": "fp26",
+      "category": "base_preparation",
+      "question": "Как получают основания?",
+      "expected": "answer",
+      "engine": "base_preparation_fast_path",
+      "must_contain": [
+        "2Na + 2H2O = 2NaOH + H2",
+        "BaO + H2O = Ba(OH)2",
+        "2KOH + FeCl2 = Fe(OH)2 + 2KCl",
+        "CuSO4 + 2KOH = Cu(OH)2 + K2SO4"
+      ],
+      "textbook_pages": [107],
+      "zommer_pages": []
+    },
+    {
+      "id": "fp27",
+      "category": "synthesis",
+      "question": "Показать формулы получения гашёной извести из негашёной?",
+      "expected": "answer",
+      "engine": "synthesis_fast_path",
+      "must_contain": ["CaO + H2O = Ca(OH)2"],
+      "textbook_pages": [91],
+      "zommer_pages": []
+    },
+    {
+      "id": "fp28",
+      "category": "base_preparation",
+      "question": "Как получить гидроксид меди(II)?",
+      "expected": "answer",
+      "engine": "base_preparation_fast_path",
+      "must_contain": [
+        "Гидроксид меди(II) Cu(OH)2",
+        "CuSO4 + 2NaOH = Cu(OH)2 + Na2SO4",
+        "CuSO4 + 2KOH = Cu(OH)2 + K2SO4"
+      ],
+      "textbook_pages": [92, 106, 107],
+      "zommer_pages": []
+    },
+    {
+      "id": "fp29",
+      "category": "base_preparation",
+      "question": "Как получить гидроксид меди(II) из оксида меди(II) и воды",
+      "expected": "answer",
+      "engine": "base_preparation_fast_path",
+      "must_contain": [
+        "нельзя получить из оксида меди(II) и воды",
+        "CuO с водой не реагирует",
+        "CuSO4 + 2NaOH = Cu(OH)2 + Na2SO4"
+      ],
+      "must_not_contain": ["CuO + H2O = Cu(OH)2"],
+      "textbook_pages": [92, 102, 106, 107],
+      "zommer_pages": []
+    },
+    {
+      "id": "fb09",
+      "category": "outside_ontology",
+      "question": "Существует ли вещество, содержащее медь? Показать формулы.",
+      "expected": "fallback"
+    },
+    {
+      "id": "fb10",
+      "category": "out_of_rules_synthesis",
+      "question": "Получение гашёной извести из железа",
+      "expected": "fallback"
+    },
+    {
       "id": "fb01",
       "category": "unsupported_structure",
       "question": "Опишите строение атома.",

@@ -1109,7 +1109,9 @@ skos:note rdf:type owl:AnnotationProperty .
               :BasicOxide ;
      :hasConstituentElement :Ca ,
                             :O ;
-     rdfs:label "Оксид кальция"@ru .
+     rdfs:label "Оксид кальция"@ru ;
+     skos:altLabel "Негашёная известь"@ru ;
+     skos:note "Тривиальное название «негашёная известь» и уравнение CaO + H2O = Ca(OH)2 приведены в учебнике 8 класса, с. 91."@ru .
 
 
 ###  http://example.org/chemistry#CaOH2
@@ -1118,7 +1120,9 @@ skos:note rdf:type owl:AnnotationProperty .
        :hasConstituentElement :Ca ,
                               :H ,
                               :O ;
-       rdfs:label "Гидроксид кальция"@ru .
+       rdfs:label "Гидроксид кальция"@ru ;
+       skos:altLabel "Гашёная известь"@ru ;
+       skos:note "Тривиальное название «гашёная известь» приведено в учебнике 8 класса, с. 91."@ru .
 
 
 ###  http://example.org/chemistry#Cl
@@ -1195,6 +1199,26 @@ skos:note rdf:type owl:AnnotationProperty .
                               :O ,
                               :S ;
        rdfs:label "Сульфат меди(II)"@ru .
+
+
+###  http://example.org/chemistry#CuOH
+:CuOH rdf:type owl:NamedIndividual ,
+              :Base ;
+      :hasConstituentElement :Cu ,
+                             :H ,
+                             :O ;
+      rdfs:label "Гидроксид меди(I)"@ru ;
+      skos:note "Формула и название приведены в учебнике 8 класса, с. 106; основание нерастворимо в воде (с. 92)."@ru .
+
+
+###  http://example.org/chemistry#CuOH2
+:CuOH2 rdf:type owl:NamedIndividual ,
+               :Base ;
+       :hasConstituentElement :Cu ,
+                              :H ,
+                              :O ;
+       rdfs:label "Гидроксид меди(II)"@ru ;
+       skos:note "Формула и название приведены в учебнике 8 класса, с. 106; основание нерастворимо в воде (с. 92) и получается реакцией обмена (с. 107)."@ru .
 
 
 ###  http://example.org/chemistry#F
@@ -2144,6 +2168,12 @@ skos:note rdf:type owl:AnnotationProperty .
     :zommerQuote "Уравнение диссоциации: CaCl2 = Ca2+ + 2Cl- ."@ru ;
     :textbookPage 152 ;
     :textbookQuote "Ионная связь образуется между атомами кальция и хлора с образованием CaCl2."@ru .
+
+:CuOH :textbookPage 106 ;
+    :textbookQuote "CuOH — гидроксид меди(I); Cu(OH)2 — гидроксид меди(II)."@ru .
+
+:CuOH2 :textbookPage 106 ;
+    :textbookQuote "CuOH — гидроксид меди(I); Cu(OH)2 — гидроксид меди(II)."@ru .
 
 :Na :zommerPage 41 ;
     :zommerQuote "Натрий — элемент I группы периодической системы."@ru ;
