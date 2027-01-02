@@ -89,37 +89,15 @@
     if (data.llm_error) {
       parts.push("Причина недоступности: " + data.llm_error);
     }
+    if (data.answer_basis) {
+      parts.push(String(data.answer_basis));
+    }
     parts.forEach(function (part, index) {
       if (index > 0) {
         node.appendChild(document.createTextNode(" · "));
       }
       node.appendChild(document.createTextNode(part));
     });
-    if (Array.isArray(data.pages) && data.pages.length) {
-      if (parts.length) {
-        node.appendChild(document.createTextNode(" · "));
-      }
-      node.appendChild(document.createTextNode("Страницы: "));
-      data.pages.forEach(function (page, index) {
-        if (index > 0) {
-          node.appendChild(document.createTextNode(", "));
-        }
-        appendLink(node, pageUrl(page), String(page));
-      });
-      parts.push("pages");
-    }
-    if (Array.isArray(data.zommer_pages) && data.zommer_pages.length) {
-      if (parts.length) {
-        node.appendChild(document.createTextNode(" · "));
-      }
-      node.appendChild(document.createTextNode("Зоммер: "));
-      data.zommer_pages.forEach(function (page, index) {
-        if (index > 0) {
-          node.appendChild(document.createTextNode(", "));
-        }
-        appendLink(node, zommerUrl(page), "с. " + page);
-      });
-    }
   }
 
   function renderList(listId, items, renderItem) {
@@ -150,7 +128,11 @@
     not_proven: "не доказано"
   };
 
-  function appendBookCitations(container, source, leadingComma) {
+  function statementHas(statement, text) {
+    return Boolean(text) && String(statement || "").indexOf(String(text)) !== -1;
+  }
+
+  function appendBookCitations(container, source, leadingComma, statement) {
     var any = false;
     if (source.textbook_page) {
       container.appendChild(
@@ -161,7 +143,7 @@
         pageUrl(source.textbook_page),
         "с. " + source.textbook_page
       );
-      if (source.textbook_quote) {
+      if (source.textbook_quote && !statementHas(statement, source.textbook_quote)) {
         container.appendChild(
           document.createTextNode(" — «" + source.textbook_quote + "»")
         );
@@ -172,7 +154,7 @@
         container.appendChild(document.createTextNode(", "));
         appendLink(container, pageUrl(source.page), "с. " + source.page);
       }
-      if (source.quote) {
+      if (source.quote && !statementHas(statement, source.quote)) {
         container.appendChild(document.createTextNode(" — «" + source.quote + "»"));
       }
       any = true;
@@ -186,7 +168,7 @@
         zommerUrl(source.zommer_page),
         "с. " + source.zommer_page
       );
-      if (source.zommer_quote) {
+      if (source.zommer_quote && !statementHas(statement, source.zommer_quote)) {
         container.appendChild(
           document.createTextNode(" — «" + source.zommer_quote + "»")
         );
@@ -194,7 +176,7 @@
     }
   }
 
-  function renderDerivationSource(source) {
+  function renderDerivationSource(source, statement) {
     if (!source || typeof source !== "object") {
       return null;
     }
@@ -209,7 +191,7 @@
           document.createTextNode(" (карточка Wiki: " + source.card_id + ")")
         );
       }
-      if (source.quote) {
+      if (source.quote && !statementHas(statement, source.quote)) {
         container.appendChild(document.createTextNode(" — «" + source.quote + "»"));
       }
       return container;
@@ -217,7 +199,7 @@
     if (sourceType === "zommer") {
       container.appendChild(document.createTextNode("Источник: Зоммер, "));
       appendLink(container, zommerUrl(source.page), "с. " + source.page);
-      if (source.quote) {
+      if (source.quote && !statementHas(statement, source.quote)) {
         container.appendChild(document.createTextNode(" — «" + source.quote + "»"));
       }
       return container;
@@ -236,14 +218,14 @@
       if (source.value !== undefined && source.value !== null) {
         container.appendChild(document.createTextNode(" · " + source.value));
       }
-      appendBookCitations(container, source, false);
+      appendBookCitations(container, source, false, statement);
       return container;
     }
     if (sourceType === "rule") {
       container.appendChild(
         document.createTextNode("Источник: правило " + (source.rule_id || ""))
       );
-      appendBookCitations(container, source, true);
+      appendBookCitations(container, source, true, statement);
       return container;
     }
     if (sourceType === "computation") {
@@ -275,6 +257,9 @@
     var derivation = data && data.derivation;
     var steps =
       derivation && Array.isArray(derivation.steps) ? derivation.steps : [];
+    steps = steps.filter(function (step) {
+      return step && typeof step === "object" && step.kind !== "conclusion";
+    });
     meta.textContent = "";
     list.textContent = "";
     if (!derivation || !steps.length) {
@@ -322,7 +307,7 @@
         premisesNode.textContent = "Посылки: " + premises.join(", ");
         li.appendChild(premisesNode);
       }
-      var sourceNode = renderDerivationSource(step.source);
+      var sourceNode = renderDerivationSource(step.source, step.statement);
       if (sourceNode) {
         li.appendChild(sourceNode);
       }
@@ -378,15 +363,21 @@
           setText("answer-heading", answered ? "Ответ" : "Ответ недостаточно подтверждён");
           setAnswerMeta(data);
 
-          var definition = (data.definition || "").trim();
-          setRichText("answer-definition", definition);
-          showBlock("answer-definition-block", Boolean(definition));
-
           var answerText = answered
             ? (data.answer || "").trim()
             : (data.formatted || data.answer || "Недостаточно подтверждений в учебнике.");
+          var definition = (data.definition || "").trim();
+          var showDefinition =
+            Boolean(definition) &&
+            answerText.toLowerCase().indexOf(definition.toLowerCase()) === -1;
+          setRichText("answer-definition", definition);
+          showBlock("answer-definition-block", showDefinition);
+
           var shortAnswer = answered ? (data.short_answer || "").trim() : "";
-          var showShortAnswer = Boolean(shortAnswer) && shortAnswer !== answerText;
+          var showShortAnswer =
+            data.backend !== "fast_path" &&
+            Boolean(shortAnswer) &&
+            shortAnswer !== answerText;
           setRichText("answer-short", shortAnswer);
           showBlock("answer-short-block", showShortAnswer);
           setText("answer-text-heading", showShortAnswer ? "Подробный ответ" : "Ответ");
@@ -394,12 +385,22 @@
           showBlock("answer-text-block", Boolean(answerText));
 
           var explanation = (data.explanation || "").trim();
+          var showExplanation =
+            Boolean(explanation) &&
+            answerText.toLowerCase().indexOf(explanation.toLowerCase()) === -1;
           setRichText("answer-explanation", explanation);
-          showBlock("answer-explanation-block", Boolean(explanation));
+          showBlock("answer-explanation-block", showExplanation);
           renderDerivation(data);
 
           var quotes = Array.isArray(data.quotes) ? data.quotes : [];
           var statements = Array.isArray(data.statements) ? data.statements : [];
+          var derivationSteps =
+            data && data.derivation && Array.isArray(data.derivation.steps)
+              ? data.derivation.steps.filter(function (step) {
+                  return step && typeof step === "object" && step.kind !== "conclusion";
+                })
+              : [];
+          var hasDerivation = derivationSteps.length > 0;
           renderList("answer-statements", statements, function (li, statement) {
             li.appendChild(
               document.createTextNode("«" + (statement.text || "") + "»")
@@ -450,7 +451,7 @@
             }
             li.appendChild(links);
           });
-          showBlock("answer-statements-block", statements.length > 0);
+          showBlock("answer-statements-block", !hasDerivation && statements.length > 0);
 
           var relatedQuotes = Array.isArray(data.related_quotes)
             ? data.related_quotes
@@ -507,7 +508,10 @@
               document.createTextNode(": «" + (source.text || "") + "»")
             );
           });
-          showBlock("answer-sources-block", sources.length > 0);
+          showBlock(
+            "answer-sources-block",
+            !hasDerivation && !statements.length && sources.length > 0
+          );
 
           var uris = Array.isArray(data.ontology_uris) ? data.ontology_uris : [];
           var ontologyLinks = Array.isArray(data.ontology_links)
@@ -526,7 +530,10 @@
               li.appendChild(small);
             }
           });
-          showBlock("answer-ontology-block", ontologyLinks.length > 0);
+          showBlock(
+            "answer-ontology-block",
+            data.ontology_relevant !== false && ontologyLinks.length > 0
+          );
           statusNode.textContent = answered ? "Ответ готов." : "Подтверждений в учебнике недостаточно.";
         })
         .catch(function () {

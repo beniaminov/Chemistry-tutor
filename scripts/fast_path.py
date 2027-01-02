@@ -531,6 +531,35 @@ def _derivation_zommer_quotes(derivation: dict) -> list[dict]:
     return quotes
 
 
+def _answer_basis_label(derivation: dict) -> str:
+    steps = (
+        derivation.get("steps", [])
+        if isinstance(derivation, dict)
+        else []
+    )
+    kinds = {
+        step.get("kind")
+        for step in steps
+        if isinstance(step, dict)
+    }
+    quote_types = {
+        str((step.get("source") or {}).get("type"))
+        for step in steps
+        if isinstance(step, dict)
+        and step.get("kind") == "quote"
+        and isinstance(step.get("source"), dict)
+    }
+    if kinds & {"rule", "computation"} and "quote" in kinds:
+        return "вывод по правилу и указанным источникам"
+    if kinds & {"rule", "computation"}:
+        return "вывод по правилу"
+    if quote_types == {"zommer"}:
+        return "цитата Зоммера"
+    if "textbook" in quote_types:
+        return "цитата учебника"
+    return "вывод из онтологии"
+
+
 def _finalize_fast(
     question: str,
     *,
@@ -610,6 +639,7 @@ def _finalize_fast(
         "backend": "fast_path",
         "llm_backend": "none",
         "fallback": False,
+        "answer_basis": _answer_basis_label(derivation),
         "derivation": derivation,
     }
     if extra:
@@ -2179,6 +2209,23 @@ _OXIDE_ACIDS = {
     "Mn2O7": "HMnO4",
 }
 _OXIDE_ACIDS_INVERSE = {acid: oxide for oxide, acid in _OXIDE_ACIDS.items()}
+RULE_IMPLEMENTATIONS: dict[str, str] = {
+    "RuleMassConservation": "_fast_equation",
+    "RuleElectronegativityBondType": "_fast_bond_type",
+    "RuleOxidationStateSum": "_fast_oxidation_state",
+    "RuleValenceFromFormula": "_fast_valence_from_formula",
+    "RuleIonChargeEqualsValence": "_fast_ion_charge",
+    "RuleOxideFormulaClassification": "_fast_formula_classification",
+    "RuleAcidFormulaClassification": "_fast_formula_classification",
+    "RuleBaseFormulaClassification": "_fast_formula_classification",
+    "RuleSaltFormulaClassification": "_fast_formula_classification",
+    "RuleOxideWaterReaction": "_fast_reaction_prediction, _fast_synthesis",
+    "RuleNeutralizationReaction": "_fast_reaction_prediction",
+    "RuleAcidBasicOxideReaction": "_fast_reaction_prediction",
+    "RuleSaltAlkaliReaction": "_fast_reaction_prediction",
+    "RuleMolarMassAndAmountRelations": "_fast_calculations",
+    "RuleGasVolumeAndReactionStoichiometry": "_fast_calculations",
+}
 _OXIDE_RESIDUES = {
     "SO3": ("SO4", 2),
     "SO2": ("SO3", 2),
@@ -3919,6 +3966,25 @@ _SYNTH_TARGET_PATTERNS: tuple[tuple[str, str], ...] = (
     (r"\bазотист\w*\s+кислот\w*", "HNO2"),
     (r"\bгидроксид\w*\s+кальци\w*", "Ca(OH)2"),
 )
+_SYNTH_STAGE_EXPLANATIONS: dict[tuple[tuple[str, ...], tuple[str, ...]], str] = {
+    (("S", "O2"), ("SO2",)): "Сера сгорает в кислороде до диоксида серы (SO2).",
+    (("SO2", "O2"), ("SO3",)): (
+        "Диоксид серы окисляется кислородом до триоксида серы (SO3) "
+        "на ванадиевом катализаторе при 450 °C."
+    ),
+    (("SO3", "H2O"), ("H2SO4",)): (
+        "Триоксид серы энергично реагирует с водой, образуя серную кислоту (H2SO4)."
+    ),
+    (("SO2", "H2O"), ("H2SO3",)): (
+        "Диоксид серы реагирует с водой с образованием сернистой кислоты (H2SO3)."
+    ),
+    (("CO2", "H2O"), ("H2CO3",)): (
+        "Углекислый газ реагирует с водой с образованием угольной кислоты (H2CO3)."
+    ),
+    (("CaO", "H2O"), ("Ca(OH)2",)): (
+        "Оксид кальция реагирует с водой с образованием гидроксида кальция (Ca(OH)2)."
+    ),
+}
 _SYNTH_STAGE_ZOMMER_QUOTES: dict[tuple[tuple[str, ...], tuple[str, ...]], list[tuple[int, str]]] = {
     (("S", "O2"), ("SO2",)): [(160, "сгорает голубым пламенем до диоксида серы")],
     (("SO2", "O2"), ("SO3",)): [
@@ -4026,23 +4092,12 @@ def _fast_synthesis(
             seen.add(formula)
             all_formulas.append(formula)
 
-    counts: dict[str, int] = {}
-    for formula in all_formulas:
-        try:
-            formula_counts = chemistry.parse_formula(formula)
-        except chemistry.ChemicalReasoningError:
-            return None
-        for symbol, count in formula_counts.items():
-            counts[symbol] = counts.get(symbol, 0) + count
-    element_steps = _element_type_steps(counts, graph, ontology)
-    if element_steps is None:
-        return None
-
-    steps: list[dict] = list(element_steps)
+    steps: list[dict] = []
     quotes: list[dict] = []
     uris: list[str] = []
     used_rule_locals: list[str] = []
     stage_equations: list[str] = []
+    stage_explanations: list[str] = []
 
     for stage in stages:
         reactants = stage["reactants"]
@@ -4053,6 +4108,14 @@ def _fast_synthesis(
         _balanced, equation_text, atom_counts_text = balanced_result
         stage_equations.append(equation_text)
         key = (tuple(reactants), tuple(products))
+        stage_explanations.append(
+            _SYNTH_STAGE_EXPLANATIONS.get(
+                key,
+                "Стадия {} → {} сбалансирована по атомам.".format(
+                    " + ".join(reactants), " + ".join(products)
+                ),
+            )
+        )
         for page, quote in _SYNTH_STAGE_ZOMMER_QUOTES.get(key, []):
             step = make_step(
                 "quote",
@@ -4095,10 +4158,7 @@ def _fast_synthesis(
     )
     if added:
         answer += "\nДополнены вспомогательные вещества: " + ", ".join(sorted(added)) + "."
-    explanation = (
-        "Многостадийный синтез: цепочка окисления и реакций "
-        "окислов с водой; уравнения — по балансировке."
-    )
+    explanation = " ".join(stage_explanations)
     premises = list(range(1, len(steps) + 1))
     conclusion_text = answer
     steps.append(
@@ -4113,8 +4173,8 @@ def _fast_synthesis(
         "synthesis_fast_path",
         steps,
         reason=(
-            "Многостадийный синтез построен по правилам оксида с водой "
-            "и окислению серы; уравнения — по балансировке."
+            "Стадии синтеза сбалансированы по атомам и подтверждены "
+            "цитатами и правилом реакции оксида с водой."
         ),
     )
     for formula in all_formulas:

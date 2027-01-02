@@ -164,6 +164,24 @@ def _is_page_number(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and value >= 1
 
 
+_FAST_PATH_METRICS = {
+    "attempted": 0,
+    "answered": 0,
+    "fallback_none": 0,
+    "fallback_error": 0,
+}
+
+
+def fast_path_metrics() -> dict:
+    """Return a snapshot of fast-path routing counters."""
+    return dict(_FAST_PATH_METRICS)
+
+
+def _question_requests_ontology(question: str | None) -> bool:
+    low = (question or "").lower()
+    return any(marker in low for marker in ("онтолог", "uri", "понят"))
+
+
 def build_web_sources(result: dict, chunks: list[dict]) -> list[dict]:
     sources: list[dict] = []
     seen: set[tuple] = set()
@@ -234,9 +252,21 @@ def _statement_page_url(source_type: str, page: int) -> str:
     return f"{prefix}{page}"
 
 
-def enrich_answer_links(result: dict, ontology=None) -> dict:
+def enrich_answer_links(
+    result: dict,
+    ontology=None,
+    *,
+    question: str | None = None,
+) -> dict:
     """Attach browser-openable URLs for textbook/Zommer pages and ontology."""
     enriched = dict(result)
+    if question is not None:
+        enriched["ontology_relevant"] = _question_requests_ontology(question)
+    else:
+        enriched.setdefault(
+            "ontology_relevant",
+            bool(result.get("ontology_uris")),
+        )
     pages = [
         page
         for page in result.get("pages", []) or []
@@ -454,15 +484,19 @@ def local_rag_question(question: str, *, config: WebConfig | None = None) -> dic
     """Production RAG call: fast-path first, otherwise local retrieval plus LLM."""
     started = time.perf_counter()
     config = config or WebConfig()
+    fast_error: Exception | None = None
+    _FAST_PATH_METRICS["attempted"] += 1
     try:
         fast_result = fast_path.try_fast_answer(
             question,
             wiki_path=config.wiki_path,
             ontology_path=config.ontology_path,
         )
-    except Exception:  # noqa: BLE001 - fast-path failure must fall back to RAG
+    except Exception as exc:  # noqa: BLE001 - fast-path failure must fall back to RAG
         fast_result = None
+        fast_error = exc
     if fast_result is not None:
+        _FAST_PATH_METRICS["answered"] += 1
         fast_result.setdefault("related_quotes", [])
         fast_result.setdefault("short_answer", "")
         fast_result.setdefault("backend", "fast_path")
@@ -473,6 +507,19 @@ def local_rag_question(question: str, *, config: WebConfig | None = None) -> dic
             time.perf_counter() - started, 3
         )
         return fast_result
+    if fast_error is not None:
+        _FAST_PATH_METRICS["fallback_error"] += 1
+        try:
+            jobs_module.append_error_log(
+                "fast_path",
+                f"{type(fast_error).__name__}: {fast_error}",
+                details={"fallback": "rag"},
+                path=config.error_log_path,
+            )
+        except OSError:
+            pass
+    else:
+        _FAST_PATH_METRICS["fallback_none"] += 1
     model = rag.load_embeddings()
     model.max_seq_length = 512
     chunks = rag.retrieve_context(
@@ -525,6 +572,9 @@ def local_rag_question(question: str, *, config: WebConfig | None = None) -> dic
     result.setdefault("short_answer", "")
     result.setdefault("backend", "none")
     result.setdefault("fallback", False)
+    if fast_error is not None:
+        result["fast_path_fallback"] = True
+        result["fast_path_error_type"] = type(fast_error).__name__
     result["sources"] = build_web_sources(result, chunks)
     result["elapsed_seconds"] = round(time.perf_counter() - started, 1)
     return result
@@ -807,7 +857,7 @@ class WebApp:
                 ontology = self.load_ontology()
             except Exception:  # noqa: BLE001 - links must still work without RDF
                 ontology = None
-            return enrich_answer_links(result, ontology)
+            return enrich_answer_links(result, ontology, question=question)
 
     def start_reindex(self, actor: str) -> dict:
         active = next(

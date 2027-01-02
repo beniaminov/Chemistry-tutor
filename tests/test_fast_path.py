@@ -794,6 +794,19 @@ class FastPathRouterTests(unittest.TestCase):
                     [quote["page"] for quote in textbook_quotes], [91]
                 )
                 self.assertIn(
+                    "ванадиевом катализаторе", result["explanation"]
+                )
+                self.assertEqual(
+                    result["answer_basis"],
+                    "вывод по правилу и указанным источникам",
+                )
+                self.assertFalse(
+                    any(
+                        step["kind"] == "ontology"
+                        for step in result["derivation"]["steps"]
+                    )
+                )
+                self.assertIn(
                     "Источники: учебник, с. 91.", result["formatted"]
                 )
                 self.assertIn(
@@ -856,6 +869,17 @@ class FastPathRouterTests(unittest.TestCase):
                     result["answer"].count(expected_equation), 1
                 )
                 self.assert_proven(result)
+
+    def test_all_ontology_rules_have_executable_mapping(self):
+        ontology = ontology_module.load_ontology(ONTOLOGY_PATH)
+        expected = {entry.local_name for entry in ontology.rules}
+        self.assertEqual(set(fast_path.RULE_IMPLEMENTATIONS), expected)
+        for rule, names in fast_path.RULE_IMPLEMENTATIONS.items():
+            for name in (part.strip() for part in names.split(",")):
+                self.assertTrue(
+                    callable(getattr(fast_path, name, None)),
+                    f"{rule}: missing implementation {name}",
+                )
 
     def test_rule_fast_paths_for_bond_type_and_oxidation_state(self):
         bond = fast_path.try_fast_answer("Какой тип химической связи в NaCl?")
@@ -1049,9 +1073,12 @@ class FastPathWebTests(unittest.TestCase):
         ]
         fake_model = type("FakeModel", (), {"max_seq_length": 0})()
         with tempfile.TemporaryDirectory() as temp_dir:
+            error_log = Path(temp_dir) / "errors.jsonl"
             config = web_app.WebConfig(
-                external_llm_path=Path(temp_dir) / "missing.json"
+                external_llm_path=Path(temp_dir) / "missing.json",
+                error_log_path=error_log,
             )
+            before = web_app.fast_path_metrics()
             with (
                 patch.dict(os.environ, {key: "" for key in ENV_KEYS}),
                 patch.object(
@@ -1075,6 +1102,8 @@ class FastPathWebTests(unittest.TestCase):
                 result = web_app.local_rag_question(
                     "Опишите строение атома.", config=config
                 )
+            after = web_app.fast_path_metrics()
+            log_text = error_log.read_text(encoding="utf-8")
         load_embeddings.assert_called_once()
         self.assertEqual(result["status"], "answered")
         self.assertEqual(result["backend"], "deterministic")
@@ -1082,6 +1111,50 @@ class FastPathWebTests(unittest.TestCase):
         self.assertTrue(result["fallback"])
         self.assertIn("не настроена", result["llm_error"])
         self.assertIn(ATOM_DEFINITION, result["answer"])
+        self.assertTrue(result["fast_path_fallback"])
+        self.assertEqual(result["fast_path_error_type"], "RuntimeError")
+        self.assertEqual(
+            after["fallback_error"], before["fallback_error"] + 1
+        )
+        self.assertIn('"source": "fast_path"', log_text)
+        self.assertIn("RuntimeError: fast path failed", log_text)
+
+    def test_web_fast_path_marks_answer_basis_and_ontology_relevance(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            config = web_app.WebConfig(
+                wiki_path=WIKI_PATH,
+                ontology_path=ONTOLOGY_PATH,
+                external_llm_path=Path(temp_dir) / "missing.json",
+                error_log_path=Path(temp_dir) / "errors.jsonl",
+            )
+            result = web_app.local_rag_question(
+                "Напиши реакцию получения серной кислоты из серы, кислорода и воды?",
+                config=config,
+            )
+        self.assertEqual(result["backend"], "fast_path")
+        self.assertEqual(
+            result["answer_basis"], "вывод по правилу и указанным источникам"
+        )
+        self.assertEqual(result["pages"], [91])
+        self.assertEqual(result["zommer_pages"], [160, 161, 251])
+        self.assertTrue(
+            any(
+                item["source_type"] == "zommer" and item["page"] == 160
+                for item in result["sources"]
+            )
+        )
+        enriched = web_app.enrich_answer_links(
+            result,
+            ontology_module.load_ontology(ONTOLOGY_PATH),
+            question="Напиши реакцию получения серной кислоты из серы, кислорода и воды?",
+        )
+        self.assertFalse(enriched["ontology_relevant"])
+        asked = web_app.enrich_answer_links(
+            result,
+            ontology_module.load_ontology(ONTOLOGY_PATH),
+            question="Какие понятия онтологии использованы?",
+        )
+        self.assertTrue(asked["ontology_relevant"])
 
 
 if __name__ == "__main__":
