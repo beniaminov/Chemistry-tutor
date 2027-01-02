@@ -3034,7 +3034,14 @@ def format_answer(result: dict, question: str = "") -> str:
     quotes = result.get("quotes", [])
     if quotes:
         quote_lines = [
-            f"— «{quote['text']}» (с. {quote['page']})" for quote in quotes
+            "— «{}» ({}, с. {})".format(
+                quote["text"],
+                "Зоммер"
+                if quote.get("source_type") == "zommer"
+                else "учебник",
+                quote["page"],
+            )
+            for quote in quotes
         ]
         parts.append("Цитаты:\n" + "\n".join(quote_lines))
     related_quotes = result.get("related_quotes", [])
@@ -3053,6 +3060,10 @@ def format_answer(result: dict, question: str = "") -> str:
     if pages:
         sources = ", ".join(str(page) for page in pages)
         parts.append(f"Источники: учебник, с. {sources}.")
+    zommer_pages = result.get("zommer_pages", [])
+    if zommer_pages:
+        sources = ", ".join(str(page) for page in zommer_pages)
+        parts.append(f"Источники: книга Зоммера, с. {sources}.")
     return "\n\n".join(parts)
 
 

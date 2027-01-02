@@ -216,6 +216,66 @@ class DerivationContractTests(unittest.TestCase):
         )
         self.assertEqual(derivation.validate_derivation(both), [])
 
+    def test_proven_rejects_unrelated_book_citation(self):
+        with self.assertRaises(derivation.DerivationValidationError) as ctx:
+            derivation.build_derivation(
+                "unit_test",
+                [
+                    derivation.make_step(
+                        "ontology",
+                        "Факт без книжной ссылки.",
+                        derivation.ontology_source(ATOM_URI, label="Атом"),
+                    ),
+                    derivation.make_step(
+                        "quote",
+                        "Посторонняя цитата.",
+                        derivation.zommer_source(28, "Атомы — частицы."),
+                    ),
+                    derivation.make_step(
+                        "conclusion",
+                        "Вывод.",
+                        derivation.derivation_source([1]),
+                        premises=[1],
+                    ),
+                ],
+            )
+        message = str(ctx.exception)
+        self.assertIn("step 2: is not linked to the conclusion", message)
+        self.assertIn("page evidence", message)
+
+    def test_proven_rejects_missing_required_premises(self):
+        with self.assertRaises(derivation.DerivationValidationError) as ctx:
+            derivation.build_derivation(
+                "unit_test",
+                [
+                    derivation.make_step(
+                        "quote",
+                        "Цитата учебника.",
+                        derivation.textbook_source(
+                            133, ATOM_DEFINITION, chunk_id="wiki:atom"
+                        ),
+                    ),
+                    derivation.make_step(
+                        "rule",
+                        "Правило без связи с выводом.",
+                        derivation.rule_source(
+                            "RuleExample",
+                            page=133,
+                            quote=ATOM_DEFINITION,
+                        ),
+                    ),
+                    derivation.make_step(
+                        "conclusion",
+                        "Вывод.",
+                        derivation.derivation_source([1]),
+                        premises=[1],
+                    ),
+                ],
+            )
+        self.assertIn(
+            "step 2: is not linked to the conclusion", str(ctx.exception)
+        )
+
     def test_proven_derivation_rejects_hypotheses(self):
         with self.assertRaises(derivation.DerivationValidationError):
             derivation.build_derivation(
@@ -692,6 +752,110 @@ class FastPathRouterTests(unittest.TestCase):
                     "RuleGasVolumeAndReactionStoichiometry", rule_ids
                 )
 
+
+    def test_synthesis_fast_path(self):
+        questions = (
+            "Напиши реакцию получения серной кислоты из серы, кислорода и воды?",
+            "Напишите уравнения реакций получения серной кислоты из серы, кислорода и воды",
+            "Как получить серную кислоту из серы, кислорода и воды?",
+            "Получение серной кислоты из серы, кислорода и воды",
+        )
+        for question in questions:
+            with self.subTest(question=question):
+                result = fast_path.try_fast_answer(question)
+                self.assertIsNotNone(result)
+                self.assertEqual(
+                    result["derivation"]["engine"], "synthesis_fast_path"
+                )
+                for equation in (
+                    "S + O2 = SO2",
+                    "2SO2 + O2 = 2SO3",
+                    "SO3 + H2O = H2SO4",
+                ):
+                    self.assertIn(equation, result["answer"])
+                self.assertEqual(result["pages"], [91])
+                self.assertEqual(result["zommer_pages"], [160, 161, 251])
+                self.assert_proven(result)
+                zommer_quotes = [
+                    quote
+                    for quote in result["quotes"]
+                    if quote.get("source_type") == "zommer"
+                ]
+                self.assertEqual(
+                    sorted({quote["page"] for quote in zommer_quotes}),
+                    [160, 161, 251],
+                )
+                textbook_quotes = [
+                    quote
+                    for quote in result["quotes"]
+                    if quote.get("source_type") == "textbook"
+                ]
+                self.assertEqual(
+                    [quote["page"] for quote in textbook_quotes], [91]
+                )
+                self.assertIn(
+                    "Источники: учебник, с. 91.", result["formatted"]
+                )
+                self.assertIn(
+                    "Источники: книга Зоммера, с. 160, 161, 251.",
+                    result["formatted"],
+                )
+                self.assertNotIn("учебник, с. 91, 160", result["formatted"])
+
+        from_sulfur = fast_path.try_fast_answer(
+            "Как из серы получить серную кислоту?"
+        )
+        self.assertIsNotNone(from_sulfur)
+        self.assertIn(
+            "Дополнены вспомогательные вещества: H2O, O2.",
+            from_sulfur["answer"],
+        )
+        self.assert_proven(from_sulfur)
+
+        from_oxide = fast_path.try_fast_answer(
+            "Как получить серную кислоту из оксида серы(VI) и воды?"
+        )
+        self.assertIsNotNone(from_oxide)
+        self.assertEqual(
+            from_oxide["derivation"]["engine"], "synthesis_fast_path"
+        )
+        self.assertIn("SO3 + H2O = H2SO4", from_oxide["answer"])
+        self.assertNotIn("S + O2", from_oxide["answer"])
+        self.assert_proven(from_oxide)
+
+        single_stage_cases = (
+            (
+                "Получение сернистой кислоты из серы, кислорода и воды?",
+                (
+                    "S + O2 = SO2",
+                    "SO2 + H2O = H2SO3",
+                ),
+                "SO2 + H2O = H2SO3",
+            ),
+            (
+                "Получение угольной кислоты из углекислого газа и воды",
+                ("CO2 + H2O = H2CO3",),
+                "CO2 + H2O = H2CO3",
+            ),
+            (
+                "Получение гидроксида кальция из оксида кальция и воды",
+                ("CaO + H2O = Ca(OH)2",),
+                "CaO + H2O = Ca(OH)2",
+            ),
+        )
+        for question, parts, expected_equation in single_stage_cases:
+            with self.subTest(question=question):
+                result = fast_path.try_fast_answer(question)
+                self.assertIsNotNone(result)
+                self.assertEqual(
+                    result["derivation"]["engine"], "synthesis_fast_path"
+                )
+                for part in parts:
+                    self.assertIn(part, result["answer"])
+                self.assertEqual(
+                    result["answer"].count(expected_equation), 1
+                )
+                self.assert_proven(result)
 
     def test_rule_fast_paths_for_bond_type_and_oxidation_state(self):
         bond = fast_path.try_fast_answer("Какой тип химической связи в NaCl?")

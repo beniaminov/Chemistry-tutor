@@ -355,6 +355,7 @@ def validate_derivation(derivation: Any) -> list[str]:
         return errors + ["derivation steps must be a list"]
 
     has_hypothesis = False
+    premises_by_index: dict[int, list[int]] = {}
     for position, step in enumerate(steps, start=1):
         if not isinstance(step, dict):
             errors.append(f"step {position}: must be an object")
@@ -376,11 +377,27 @@ def validate_derivation(derivation: Any) -> list[str]:
         if not isinstance(premises, list):
             errors.append(f"step {position}: premises must be a list")
         else:
+            valid_premises: list[int] = []
             for premise in premises:
                 if not _is_int(premise) or not 1 <= premise < position:
                     errors.append(
                         f"step {position}: premise {premise!r} must refer to an earlier step"
                     )
+                else:
+                    valid_premises.append(premise)
+            premises_by_index[position] = valid_premises
+        source = step.get("source")
+        if (
+            kind == "conclusion"
+            and isinstance(source, dict)
+            and source.get("type") == "derivation"
+            and isinstance(source.get("premises"), list)
+            and isinstance(premises, list)
+            and source.get("premises") != premises
+        ):
+            errors.append(
+                f"step {position}: conclusion source premises must match step premises"
+            )
 
     if status == "proven":
         if not steps:
@@ -397,11 +414,30 @@ def validate_derivation(derivation: Any) -> list[str]:
             errors.append("proven derivation must not contain hypothesis steps")
         if strength != "strong":
             errors.append("proven derivation must have strong strength")
+        conclusion_premises = (
+            premises_by_index.get(len(steps), [])
+            if isinstance(steps[-1], dict)
+            else []
+        )
+        reachable: set[int] = set()
+        stack = list(conclusion_premises)
+        while stack:
+            index = stack.pop()
+            if index in reachable or index not in premises_by_index:
+                continue
+            reachable.add(index)
+            stack.extend(premises_by_index[index])
+        for position in range(1, len(steps)):
+            if position not in reachable:
+                errors.append(
+                    f"step {position}: is not linked to the conclusion "
+                    "by premises"
+                )
         cited_books = set().union(
             *(
-                _source_evidence(step.get("source"))
-                for step in steps
-                if isinstance(step, dict)
+                _source_evidence(steps[index - 1].get("source"))
+                for index in reachable
+                if isinstance(steps[index - 1], dict)
             )
         )
         if not cited_books:

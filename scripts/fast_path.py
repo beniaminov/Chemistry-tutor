@@ -545,14 +545,56 @@ def _finalize_fast(
     """Build a result compatible with ``local_rag.generate_answer``."""
     from scripts import local_rag as rag
 
-    clean_quotes = [
-        quote
-        for quote in quotes
-        if isinstance(quote, dict)
-        and _is_int(quote.get("page"))
-        and str(quote.get("text", "")).strip()
-    ]
-    pages = sorted({int(quote["page"]) for quote in clean_quotes})
+    book_quote_types: dict[tuple[int, str], str] = {}
+    for step in derivation.get("steps", []) if isinstance(derivation, dict) else []:
+        if not isinstance(step, dict):
+            continue
+        source = step.get("source")
+        if not isinstance(source, dict):
+            continue
+        source_type = source.get("type")
+        if source_type == "textbook":
+            page = source.get("page")
+            text = str(source.get("quote") or "")
+            if _is_int(page) and text.strip():
+                book_quote_types[(int(page), text)] = "textbook"
+        elif source_type == "zommer":
+            page = source.get("page")
+            text = str(source.get("quote") or "")
+            if _is_int(page) and text.strip():
+                book_quote_types[(int(page), text)] = "zommer"
+    clean_quotes: list[dict] = []
+    seen_quotes: set[tuple[str, int, str]] = set()
+    for quote in quotes:
+        if (
+            not isinstance(quote, dict)
+            or not _is_int(quote.get("page"))
+            or not str(quote.get("text", "")).strip()
+        ):
+            continue
+        page = int(quote["page"])
+        text = str(quote["text"])
+        source_type = str(
+            quote.get("source_type")
+            or book_quote_types.get((page, text))
+            or "textbook"
+        )
+        source_type = "zommer" if source_type == "zommer" else "textbook"
+        key = (source_type, page, text)
+        if key in seen_quotes:
+            continue
+        seen_quotes.add(key)
+        normalized = dict(quote)
+        normalized["page"] = page
+        normalized["source_type"] = source_type
+        clean_quotes.append(normalized)
+    pages = sorted(
+        {
+            int(quote["page"])
+            for quote in clean_quotes
+            if quote["source_type"] == "textbook"
+        }
+    )
     zommer_quotes = _derivation_zommer_quotes(derivation)
     result = {
         "status": "answered",
@@ -2136,6 +2178,7 @@ _OXIDE_ACIDS = {
     "CrO3": "H2CrO4",
     "Mn2O7": "HMnO4",
 }
+_OXIDE_ACIDS_INVERSE = {acid: oxide for oxide, acid in _OXIDE_ACIDS.items()}
 _OXIDE_RESIDUES = {
     "SO3": ("SO4", 2),
     "SO2": ("SO3", 2),
@@ -3846,6 +3889,253 @@ def _fast_calculations(
     )
 
 
+_SYNTH_TRIGGER_RE = re.compile(
+    r"\b(?:получени\w*|получить|получите|получу|получим|получают|синтез\w*)\b",
+    re.IGNORECASE,
+)
+_SYNTH_SOURCE_ALIASES: tuple[tuple[str, str], ...] = (
+    (r"\bсер(?:а|ы|е|у|ой)\b", "S"),
+    (r"\bкислород\w*", "O2"),
+    (r"\bвод(?:а|ы|е|у|ой)\b", "H2O"),
+    (r"\bсернист\w*\s+газ\w*", "SO2"),
+    (r"\bдиоксид\s+серы\b", "SO2"),
+    (r"\bтриоксид\s+серы\b", "SO3"),
+    (r"\bсерный\s+ангидрид\b", "SO3"),
+    (r"\bвысш\w*\s+оксид\s+серы\b", "SO3"),
+    (r"\bоксид\s+серы\s*\(\s*vi\s*\)", "SO3"),
+    (r"\bоксид\s+серы\s*\(\s*iv\s*\)", "SO2"),
+    (r"\bуглекисл\w*\s+газ\w*", "CO2"),
+    (r"\bдиоксид\s+углерода\b", "CO2"),
+    (r"\bоксид\s+серы\b", "SO3"),
+    (r"\bоксид\s+кальци\w*\b", "CaO"),
+)
+_SYNTH_TARGET_PATTERNS: tuple[tuple[str, str], ...] = (
+    (r"\bсероводородн\w*\s+кислот\w*", "H2S"),
+    (r"\bсернист\w*\s+кислот\w*", "H2SO3"),
+    (r"\bсерн\w*\s+кислот\w*", "H2SO4"),
+    (r"\bугольн\w*\s+кислот\w*", "H2CO3"),
+    (r"\bфосфорн\w*\s+кислот\w*", "H3PO4"),
+    (r"\bазотн\w*\s+кислот\w*", "HNO3"),
+    (r"\bазотист\w*\s+кислот\w*", "HNO2"),
+    (r"\bгидроксид\w*\s+кальци\w*", "Ca(OH)2"),
+)
+_SYNTH_STAGE_ZOMMER_QUOTES: dict[tuple[tuple[str, ...], tuple[str, ...]], list[tuple[int, str]]] = {
+    (("S", "O2"), ("SO2",)): [(160, "сгорает голубым пламенем до диоксида серы")],
+    (("SO2", "O2"), ("SO3",)): [
+        (161, "Взаимодействует с кислородом с образованием триоксида серы"),
+        (251, "смешанным ванадиевым катализатором при температуре 450°С"),
+    ],
+    (("SO3", "H2O"), ("H2SO4",)): [
+        (161, "очень энергично реагирует с водой с образованием серной кислоты")
+    ],
+}
+
+
+def _synth_target_formula(text: str) -> str | None:
+    for pattern, formula in _SYNTH_TARGET_PATTERNS:
+        if re.search(pattern, text, re.IGNORECASE):
+            return formula
+    return None
+
+
+def _synth_stage_plan(target: str, sources: set[str]):
+    """Return ``(stages, added)`` for a synthesis target.
+
+    Each stage is ``{"reactants": [...], "products": [...]}``.
+    Missing helper substances (O2, H2O) are added and reported in
+    ``added``.
+    """
+    stages: list[dict] = []
+    available = set(sources)
+    added: set[str] = set()
+
+    def ensure(formula: str) -> None:
+        if formula not in available:
+            available.add(formula)
+            added.add(formula)
+
+    def add_stage(reactants: list[str], products: list[str]) -> None:
+        stages.append({"reactants": list(reactants), "products": list(products)})
+        for formula in products:
+            available.add(formula)
+
+    if target in _OXIDE_ACIDS.values():
+        oxide = _OXIDE_ACIDS_INVERSE[target]
+        if oxide in available:
+            ensure("H2O")
+            add_stage([oxide, "H2O"], [target])
+    if target in {"H2SO4", "H2SO3"} and "S" in available:
+        ensure("O2")
+        add_stage(["S", "O2"], ["SO2"])
+        if target == "H2SO4":
+            add_stage(["SO2", "O2"], ["SO3"])
+            ensure("H2O")
+            add_stage(["SO3", "H2O"], [target])
+        else:
+            ensure("H2O")
+            add_stage(["SO2", "H2O"], [target])
+    if target == "Ca(OH)2" and "CaO" in available:
+        ensure("H2O")
+        add_stage(["CaO", "H2O"], [target])
+    return stages, added
+
+
+def _fast_synthesis(
+    question: str,
+    low: str,
+    ontology,
+    graph,
+    individuals: set[str],
+) -> dict | None:
+    if not _SYNTH_TRIGGER_RE.search(low):
+        return None
+    text = normalize_yo(question)
+    target = _synth_target_formula(text)
+    sources: set[str] = set()
+    for pattern, formula in _SYNTH_SOURCE_ALIASES:
+        if re.search(pattern, text, re.IGNORECASE):
+            sources.add(formula)
+    if "S" in sources and re.search(
+        r"\b(?:оксид|диоксид|триоксид)\w*\s+серы", text
+    ):
+        sources.discard("S")
+    formulas = _extract_formulas(question)
+    if target is None:
+        candidates = [formula for formula, _ in formulas if formula not in sources]
+        if len(candidates) != 1:
+            return None
+        target = candidates[0]
+    for formula, _counts in formulas:
+        if formula != target:
+            sources.add(formula)
+    if target is None or not sources:
+        return None
+    stages, added = _synth_stage_plan(target, sources)
+    if not stages:
+        return None
+
+    all_formulas: list[str] = []
+    seen: set[str] = set()
+    for stage in stages:
+        for formula in stage["reactants"] + stage["products"]:
+            if formula not in seen:
+                seen.add(formula)
+                all_formulas.append(formula)
+    for formula in [target, *sorted(sources)]:
+        if formula not in seen:
+            seen.add(formula)
+            all_formulas.append(formula)
+
+    counts: dict[str, int] = {}
+    for formula in all_formulas:
+        try:
+            formula_counts = chemistry.parse_formula(formula)
+        except chemistry.ChemicalReasoningError:
+            return None
+        for symbol, count in formula_counts.items():
+            counts[symbol] = counts.get(symbol, 0) + count
+    element_steps = _element_type_steps(counts, graph, ontology)
+    if element_steps is None:
+        return None
+
+    steps: list[dict] = list(element_steps)
+    quotes: list[dict] = []
+    uris: list[str] = []
+    used_rule_locals: list[str] = []
+    stage_equations: list[str] = []
+
+    for stage in stages:
+        reactants = stage["reactants"]
+        products = stage["products"]
+        balanced_result = _balance_predicted_reaction(reactants, products)
+        if balanced_result is None:
+            return None
+        _balanced, equation_text, atom_counts_text = balanced_result
+        stage_equations.append(equation_text)
+        key = (tuple(reactants), tuple(products))
+        for page, quote in _SYNTH_STAGE_ZOMMER_QUOTES.get(key, []):
+            step = make_step(
+                "quote",
+                f"Книга Зоммера, с. {page}: «{quote}».",
+                zommer_source(
+                    page, quote, chunk_id=f"synthesis:{'-'.join(reactants)}"
+                ),
+            )
+            steps.append(step)
+            quotes.append(
+                {
+                    "text": quote,
+                    "page": page,
+                    "chunk_id": f"synthesis:{'-'.join(reactants)}",
+                    "source_type": "zommer",
+                }
+            )
+        rule_locals: list[str] = []
+        if "H2O" in reactants:
+            rule_locals.append("RuleOxideWaterReaction")
+        for rule_local in rule_locals:
+            if rule_local not in used_rule_locals:
+                used_rule_locals.append(rule_local)
+        if rule_locals:
+            rule_quotes = _append_rule_evidence_steps(steps, rule_locals, ontology)
+            if rule_quotes is None:
+                return None
+            quotes.extend(rule_quotes)
+        comp_text = (
+            f"Уравнение стадии ({' + '.join(reactants)} → {' + '.join(products)}): "
+            f"{equation_text}. Проверка сохранения атомов: {atom_counts_text}."
+        )
+        steps.append(
+            make_step("computation", comp_text, computation_source(comp_text))
+        )
+
+    answer = "Цепочка реакций получения " + target + ":\n" + "\n".join(
+        f"{index}. {equation}"
+        for index, equation in enumerate(stage_equations, start=1)
+    )
+    if added:
+        answer += "\nДополнены вспомогательные вещества: " + ", ".join(sorted(added)) + "."
+    explanation = (
+        "Многостадийный синтез: цепочка окисления и реакций "
+        "окислов с водой; уравнения — по балансировке."
+    )
+    premises = list(range(1, len(steps) + 1))
+    conclusion_text = answer
+    steps.append(
+        make_step(
+            "conclusion",
+            conclusion_text,
+            derivation_source(premises),
+            premises=premises,
+        )
+    )
+    derivation = build_derivation(
+        "synthesis_fast_path",
+        steps,
+        reason=(
+            "Многостадийный синтез построен по правилам оксида с водой "
+            "и окислению серы; уравнения — по балансировке."
+        ),
+    )
+    for formula in all_formulas:
+        if formula in CHEM:
+            uri = str(CHEM[formula])
+            if uri in ontology.by_uri and uri not in uris:
+                uris.append(uri)
+    for rule_local in used_rule_locals:
+        uri = _rule_uri(rule_local)
+        if uri in ontology.by_uri and uri not in uris:
+            uris.append(uri)
+    return _finalize_fast(
+        question,
+        definition="",
+        answer=answer,
+        explanation=explanation,
+        quotes=quotes,
+        ontology_uris=uris,
+        derivation=derivation,
+    )
+
 def _fast_ontology_facts(
     question: str,
     ontology,
@@ -3881,6 +4171,11 @@ def _fast_ontology_facts(
     )
     if calculation_answer is not None:
         return calculation_answer
+    synthesis_answer = _fast_synthesis(
+        question, low, ontology, graph, individuals
+    )
+    if synthesis_answer is not None:
+        return synthesis_answer
     reaction_answer = _fast_reaction_prediction(
         question, low, ontology, graph, individuals
     )
