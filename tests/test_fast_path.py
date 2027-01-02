@@ -589,6 +589,15 @@ class FastPathRouterTests(unittest.TestCase):
         self.assertIn("бескислородная кислота", hcl["answer"])
         self.assert_proven(hcl)
 
+        unicode_formula = fast_path.try_fast_answer(
+            "К какому классу относится H²SO₄?"
+        )
+        self.assertIsNotNone(unicode_formula)
+        self.assertIn("H2SO4", unicode_formula["answer"])
+        self.assertIn("Кислота", unicode_formula["answer"])
+        self.assertEqual(unicode_formula["pages"], [75])
+        self.assert_proven(unicode_formula)
+
         yes = fast_path.try_fast_answer(
             "Является ли SO3 кислотным оксидом?"
         )

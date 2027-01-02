@@ -2117,6 +2117,17 @@ def _fast_ion_charge(
     )
 
 
+_FORMULA_DIGITS_TRANSLATION = str.maketrans(
+    "⁰¹²³⁴⁵⁶⁷⁸⁹₀₁₂₃₄₅₆₇₈₉",
+    "01234567890123456789",
+)
+
+
+def _normalize_formula_digits(text: str) -> str:
+    """Convert Unicode sub/superscript digits to ASCII formula indices."""
+    return text.translate(_FORMULA_DIGITS_TRANSLATION)
+
+
 _FORMULA_EXTRACT_RE = re.compile(
     r"(?<![A-Za-z0-9_])((?:[A-Z][a-z]?\d*)+(?:\([^()]+\)\d*)+"
     r"|(?:[A-Z][a-z]?\d*){2,}|[A-Z][a-z]?\d+)(?![A-Za-z0-9_])"
@@ -2373,7 +2384,7 @@ def _fmt_number(value) -> str:
 
 
 def _extract_formula_spans(question: str) -> list[tuple[int, int, str, dict[str, int]]]:
-    text = normalize_yo(question)
+    text = _normalize_formula_digits(normalize_yo(question))
     spans: list[tuple[int, int, str, dict[str, int]]] = []
     for match in _FORMULA_EXTRACT_RE.finditer(text):
         token = match.group(1)

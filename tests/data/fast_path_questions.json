@@ -1,0 +1,250 @@
+{
+  "schema_version": 1,
+  "created": "2027-01-02",
+  "description": "Сквозной контрольный набор детерминированного fast-path: выводы, источники, страницы, отказы и случаи вне правил.",
+  "questions": [
+    {
+      "id": "fp01",
+      "category": "formula_classification",
+      "question": "К какому классу относится H2SO4?",
+      "expected": "answer",
+      "engine": "formula_classification_fast_path",
+      "must_contain": ["Кислота", "кислородсодержащая кислота", "H2SO4"],
+      "textbook_pages": [75],
+      "zommer_pages": [15]
+    },
+    {
+      "id": "fp02",
+      "category": "formula_classification",
+      "question": "К какому классу относится SO3?",
+      "expected": "answer",
+      "engine": "formula_classification_fast_path",
+      "must_contain": ["Кислотный оксид", "SO3"],
+      "textbook_pages": [102],
+      "zommer_pages": [15]
+    },
+    {
+      "id": "fp03",
+      "category": "formula_classification",
+      "question": "К какому классу относится H²SO₄?",
+      "expected": "answer",
+      "engine": "formula_classification_fast_path",
+      "must_contain": ["Кислота", "H2SO4"],
+      "textbook_pages": [75],
+      "zommer_pages": [15]
+    },
+    {
+      "id": "fp04",
+      "category": "formula_classification",
+      "question": "Является ли CO2 кислотным оксидом?",
+      "expected": "answer",
+      "engine": "formula_classification_fast_path",
+      "must_contain": ["Да,", "Кислотный оксид"],
+      "textbook_pages": [102],
+      "zommer_pages": [15]
+    },
+    {
+      "id": "fp05",
+      "category": "reaction_prediction",
+      "question": "Напишите уравнение реакции SO3 с H2O",
+      "expected": "answer",
+      "engine": "reaction_prediction_fast_path",
+      "must_contain": ["SO3 + H2O = H2SO4"],
+      "textbook_pages": [91],
+      "zommer_pages": []
+    },
+    {
+      "id": "fp06",
+      "category": "reaction_prediction",
+      "question": "Напишите уравнение реакции между H2SO4 и NaOH",
+      "expected": "answer",
+      "engine": "reaction_prediction_fast_path",
+      "must_contain": ["H2SO4 + 2NaOH = Na2SO4 + 2H2O"],
+      "textbook_pages": [106],
+      "zommer_pages": []
+    },
+    {
+      "id": "fp07",
+      "category": "reaction_prediction",
+      "question": "Напишите уравнение реакции CO2 с Ca(OH)2",
+      "expected": "answer",
+      "engine": "reaction_prediction_fast_path",
+      "must_contain": ["CO2 + Ca(OH)2 = CaCO3 + H2O"],
+      "textbook_pages": [107],
+      "zommer_pages": []
+    },
+    {
+      "id": "fp08",
+      "category": "reaction_prediction",
+      "question": "Напишите уравнение реакции CuSO4 с KOH",
+      "expected": "answer",
+      "engine": "reaction_prediction_fast_path",
+      "must_contain": ["CuSO4 + 2KOH = Cu(OH)2 + K2SO4"],
+      "textbook_pages": [107],
+      "zommer_pages": []
+    },
+    {
+      "id": "fp09",
+      "category": "synthesis",
+      "question": "Напиши реакцию получения серной кислоты из серы, кислорода и воды?",
+      "expected": "answer",
+      "engine": "synthesis_fast_path",
+      "must_contain": [
+        "S + O2 = SO2",
+        "2SO2 + O2 = 2SO3",
+        "SO3 + H2O = H2SO4"
+      ],
+      "explanation_contains": ["ванадиевом катализаторе"],
+      "textbook_pages": [91],
+      "zommer_pages": [160, 161, 251]
+    },
+    {
+      "id": "fp10",
+      "category": "synthesis",
+      "question": "Получение угольной кислоты из углекислого газа и воды",
+      "expected": "answer",
+      "engine": "synthesis_fast_path",
+      "must_contain": ["CO2 + H2O = H2CO3"],
+      "textbook_pages": [91],
+      "zommer_pages": []
+    },
+    {
+      "id": "fp11",
+      "category": "calculation",
+      "question": "Чему равна молярная масса H2SO4?",
+      "expected": "answer",
+      "engine": "calculation_fast_path",
+      "must_contain": ["98 г/моль"],
+      "textbook_pages": [82],
+      "zommer_pages": []
+    },
+    {
+      "id": "fp12",
+      "category": "calculation",
+      "question": "Какой объём занимают 2 моль CO2 при нормальных условиях?",
+      "expected": "answer",
+      "engine": "calculation_fast_path",
+      "must_contain": ["44,8 л"],
+      "textbook_pages": [84],
+      "zommer_pages": []
+    },
+    {
+      "id": "fp13",
+      "category": "stoichiometry",
+      "question": "Какая масса Na2SO4 образуется при взаимодействии 8 г NaOH с H2SO4?",
+      "expected": "answer",
+      "engine": "calculation_fast_path",
+      "must_contain": ["14,2 г", "2NaOH + H2SO4 = Na2SO4 + 2H2O"],
+      "textbook_pages": [82, 84, 106],
+      "zommer_pages": []
+    },
+    {
+      "id": "fp14",
+      "category": "rule_inference",
+      "question": "Какой тип химической связи в NaCl?",
+      "expected": "answer",
+      "engine": "rule_fast_path",
+      "must_contain": ["Ионная связь", "2,1"],
+      "textbook_pages": [],
+      "zommer_pages": [57]
+    },
+    {
+      "id": "fp15",
+      "category": "rule_inference",
+      "question": "Определите степень окисления серы в H2SO4",
+      "expected": "answer",
+      "engine": "rule_fast_path",
+      "must_contain": ["+6"],
+      "textbook_pages": [],
+      "zommer_pages": [60]
+    },
+    {
+      "id": "fp16",
+      "category": "rule_inference",
+      "question": "Какова валентность кислорода в воде?",
+      "expected": "answer",
+      "engine": "rule_fast_path",
+      "must_contain": ["равна 2"],
+      "textbook_pages": [],
+      "zommer_pages": [59]
+    },
+    {
+      "id": "fp17",
+      "category": "rule_inference",
+      "question": "Какой заряд иона натрия?",
+      "expected": "answer",
+      "engine": "rule_fast_path",
+      "must_contain": ["+1", "Na+"],
+      "textbook_pages": [],
+      "zommer_pages": [60]
+    },
+    {
+      "id": "fp18",
+      "category": "wiki_definition",
+      "question": "Что такое атом?",
+      "expected": "answer",
+      "engine": "wiki_definition_fast_path",
+      "must_contain": ["электронейтральная частица"],
+      "textbook_pages": [133],
+      "zommer_pages": [28]
+    },
+    {
+      "id": "fp19",
+      "category": "ontology_fact",
+      "question": "Чему равен атомный номер кальция?",
+      "expected": "answer",
+      "engine": "ontology_fast_path",
+      "must_contain": ["20"],
+      "textbook_pages": [],
+      "zommer_pages": [41]
+    },
+    {
+      "id": "fb01",
+      "category": "unsupported_structure",
+      "question": "Опишите строение атома.",
+      "expected": "fallback"
+    },
+    {
+      "id": "fb02",
+      "category": "out_of_rules_valence",
+      "question": "Какова валентность кислорода в H2SO4?",
+      "expected": "fallback"
+    },
+    {
+      "id": "fb03",
+      "category": "out_of_rules_reaction",
+      "question": "Напишите уравнение реакции между Fe и Cl2",
+      "expected": "fallback"
+    },
+    {
+      "id": "fb04",
+      "category": "out_of_rules_synthesis",
+      "question": "Получение хлороводорода из водорода и хлора",
+      "expected": "fallback"
+    },
+    {
+      "id": "fb05",
+      "category": "out_of_rules_synthesis",
+      "question": "Напиши реакцию получения серной кислоты из железа и воды",
+      "expected": "fallback"
+    },
+    {
+      "id": "fb06",
+      "category": "unsupported_ion",
+      "question": "Какой заряд иона SO4?",
+      "expected": "fallback"
+    },
+    {
+      "id": "fb07",
+      "category": "outside_program",
+      "question": "Какой цвет имеет раствор CuSO4?",
+      "expected": "fallback"
+    },
+    {
+      "id": "fb08",
+      "category": "outside_ontology",
+      "question": "Что такое фотосинтез?",
+      "expected": "fallback"
+    }
+  ]
+}
