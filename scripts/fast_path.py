@@ -3955,6 +3955,9 @@ _SYNTH_SOURCE_ALIASES: tuple[tuple[str, str], ...] = (
     (r"\bсер(?:а|ы|е|у|ой)\b", "S"),
     (r"\bкислород\w*", "O2"),
     (r"\bвод(?:а|ы|е|у|ой)\b", "H2O"),
+    (r"\bводород(?:а|у|ом|е)?\b", "H2"),
+    (r"\bфосфор(?:а|у|ом|е)?\b", "P"),
+    (r"\bхлор(?:а|у|ом|е)?\b", "Cl2"),
     (r"\bсернист\w*\s+газ\w*", "SO2"),
     (r"\bдиоксид\s+серы\b", "SO2"),
     (r"\bтриоксид\s+серы\b", "SO3"),
@@ -3973,6 +3976,9 @@ _SYNTH_TARGET_PATTERNS: tuple[tuple[str, str], ...] = (
     (r"\bсерн\w*\s+кислот\w*", "H2SO4"),
     (r"\bугольн\w*\s+кислот\w*", "H2CO3"),
     (r"\bфосфорн\w*\s+кислот\w*", "H3PO4"),
+    (r"\bсолян\w*\s+кислот\w*", "HCl"),
+    (r"\bхлороводородн\w*\s+кислот\w*", "HCl"),
+    (r"\bхлороводород\w*", "HCl"),
     (r"\bазотн\w*\s+кислот\w*", "HNO3"),
     (r"\bазотист\w*\s+кислот\w*", "HNO2"),
     (r"\bгидроксид\w*\s+кальци\w*", "Ca(OH)2"),
@@ -3995,6 +4001,36 @@ _SYNTH_STAGE_EXPLANATIONS: dict[tuple[tuple[str, ...], tuple[str, ...]], str] = 
     (("CaO", "H2O"), ("Ca(OH)2",)): (
         "Оксид кальция реагирует с водой с образованием гидроксида кальция (Ca(OH)2)."
     ),
+    (("P", "O2"), ("P2O5",)): (
+        "Фосфор сгорает в кислороде с образованием оксида фосфора(V) (P2O5)."
+    ),
+    (("P2O5", "H2O"), ("H3PO4",)): (
+        "Оксид фосфора(V) взаимодействует с водой с образованием фосфорной кислоты (H3PO4)."
+    ),
+    (("H2", "Cl2"), ("HCl",)): (
+        "Водород взаимодействует с хлором с образованием хлороводорода (HCl); "
+        "растворяя хлороводород в воде, получают соляную кислоту."
+    ),
+}
+_SYNTH_DEFAULT_SOURCES: dict[str, tuple[str, ...]] = {
+    "H2SO4": ("S",),
+    "H2SO3": ("S",),
+    "H3PO4": ("P",),
+    "H2CO3": ("CO2",),
+    "HCl": ("Cl2", "H2"),
+}
+_SYNTH_STAGE_TEXTBOOK_QUOTES: dict[
+    tuple[tuple[str, ...], tuple[str, ...]], list[tuple[int, str]]
+] = {
+    (("P", "O2"), ("P2O5",)): [(51, "4P + 5O2 = 2P2O5")],
+    (("P2O5", "H2O"), ("H3PO4",)): [(51, "P2O5 + 3H2O = 2H3PO4")],
+    (("H2", "Cl2"), ("HCl",)): [
+        (110, "H2 + Cl2 = 2HCl"),
+        (
+            77,
+            "Растворив его в воде, они получили кислоту, которую назвали соляной кислотой",
+        ),
+    ],
 }
 _SYNTH_STAGE_ZOMMER_QUOTES: dict[tuple[tuple[str, ...], tuple[str, ...]], list[tuple[int, str]]] = {
     (("S", "O2"), ("SO2",)): [(160, "сгорает голубым пламенем до диоксида серы")],
@@ -4051,6 +4087,15 @@ def _synth_stage_plan(target: str, sources: set[str]):
         else:
             ensure("H2O")
             add_stage(["SO2", "H2O"], [target])
+    if target == "H3PO4" and "P" in available:
+        ensure("O2")
+        add_stage(["P", "O2"], ["P2O5"])
+        ensure("H2O")
+        add_stage(["P2O5", "H2O"], [target])
+    if target == "HCl" and ({"H2", "Cl2"} & available):
+        ensure("Cl2")
+        ensure("H2")
+        add_stage(["H2", "Cl2"], ["HCl"])
     if target == "Ca(OH)2" and "CaO" in available:
         ensure("H2O")
         add_stage(["CaO", "H2O"], [target])
@@ -4085,8 +4130,17 @@ def _fast_synthesis(
     for formula, _counts in formulas:
         if formula != target:
             sources.add(formula)
-    if target is None or not sources:
+    if target is None:
         return None
+    used_defaults = False
+    if not sources:
+        if re.search(r"\bиз\s+\S", text, re.IGNORECASE):
+            return None
+        default_sources = _SYNTH_DEFAULT_SOURCES.get(target)
+        if not default_sources:
+            return None
+        sources = set(default_sources)
+        used_defaults = True
     stages, added = _synth_stage_plan(target, sources)
     if not stages:
         return None
@@ -4144,6 +4198,25 @@ def _fast_synthesis(
                     "source_type": "zommer",
                 }
             )
+        for page, quote in _SYNTH_STAGE_TEXTBOOK_QUOTES.get(key, []):
+            step = make_step(
+                "quote",
+                f"Учебник 8 класса, с. {page}: «{quote}».",
+                textbook_source(
+                    page,
+                    quote,
+                    chunk_id=f"synthesis:{'-'.join(reactants)}",
+                ),
+            )
+            steps.append(step)
+            quotes.append(
+                {
+                    "text": quote,
+                    "page": page,
+                    "chunk_id": f"synthesis:{'-'.join(reactants)}",
+                    "source_type": "textbook",
+                }
+            )
         rule_locals: list[str] = []
         if "H2O" in reactants:
             rule_locals.append("RuleOxideWaterReaction")
@@ -4169,7 +4242,18 @@ def _fast_synthesis(
     )
     if added:
         answer += "\nДополнены вспомогательные вещества: " + ", ".join(sorted(added)) + "."
-    explanation = " ".join(stage_explanations)
+    if target == "HCl":
+        answer += (
+            "\nРастворение хлороводорода HCl в воде даёт соляную "
+            "(хлороводородную) кислоту."
+        )
+    explanation_parts = list(stage_explanations)
+    if used_defaults:
+        explanation_parts.insert(
+            0,
+            "Исходные вещества не указаны, показана типовая цепочка получения.",
+        )
+    explanation = " ".join(explanation_parts)
     premises = list(range(1, len(steps) + 1))
     conclusion_text = answer
     steps.append(
@@ -4186,6 +4270,9 @@ def _fast_synthesis(
         reason=(
             "Стадии синтеза сбалансированы по атомам и подтверждены "
             "цитатами и правилом реакции оксида с водой."
+            if used_rule_locals
+            else "Стадии синтеза сбалансированы по атомам и подтверждены "
+            "цитатами из учебника."
         ),
     )
     for formula in all_formulas:

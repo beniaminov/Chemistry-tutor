@@ -8,16 +8,16 @@
 
 | Показатель | Значение |
 |---|---|
-| Всего вопросов | 27 |
-| Пройдено полностью | 27 / 27 |
-| Ответы: корректный ответ | 19 / 19 |
+| Всего вопросов | 31 |
+| Пройдено полностью | 31 / 31 |
+| Ответы: корректный ответ | 23 / 23 |
 | Отказы fast-path: корректный переход в RAG | 8 / 8 |
 | Ложные срабатывания на вопросах-отказах | 0 |
-| Движок | 19 / 19 |
-| Страницы учебника | 19 / 19 |
-| Страницы книги Зоммера | 19 / 19 |
-| Пояснение | 1 / 1 |
-| Суммарное время fast-path | 17261.7 мс |
+| Движок | 23 / 23 |
+| Страницы учебника | 23 / 23 |
+| Страницы книги Зоммера | 23 / 23 |
+| Пояснение | 2 / 2 |
+| Суммарное время fast-path | 15615.7 мс |
 
 ## По категориям
 
@@ -34,7 +34,7 @@
 | reaction_prediction | 4 | 4 |
 | rule_inference | 4 | 4 |
 | stoichiometry | 1 | 1 |
-| synthesis | 2 | 2 |
+| synthesis | 6 | 6 |
 | unsupported_ion | 1 | 1 |
 | unsupported_structure | 1 | 1 |
 | wiki_definition | 1 | 1 |
@@ -66,10 +66,14 @@
 | fp17 | rule_inference | Какой заряд иона натрия? | OK | rule_fast_path | учебник [], Зоммер [60] |
 | fp18 | wiki_definition | Что такое атом? | OK | wiki_definition_fast_path | учебник [133], Зоммер [28] |
 | fp19 | ontology_fact | Чему равен атомный номер кальция? | OK | ontology_fast_path | учебник [], Зоммер [41] |
+| fp20 | synthesis | Показать формулы получения фосфорной кислоты из фосфора? | OK | synthesis_fast_path | учебник [51, 91], Зоммер [] |
+| fp21 | synthesis | Получение серной кислоты? | OK | synthesis_fast_path | учебник [91], Зоммер [160, 161, 251] |
+| fp22 | synthesis | Получение соляной кислоты из хлора? Показать формулы. | OK | synthesis_fast_path | учебник [77, 110], Зоммер [] |
+| fp23 | synthesis | Получение хлороводорода из водорода и хлора | OK | synthesis_fast_path | учебник [77, 110], Зоммер [] |
 | fb01 | unsupported_structure | Опишите строение атома. | OK | fallback | — |
 | fb02 | out_of_rules_valence | Какова валентность кислорода в H2SO4? | OK | fallback | — |
 | fb03 | out_of_rules_reaction | Напишите уравнение реакции между Fe и Cl2 | OK | fallback | — |
-| fb04 | out_of_rules_synthesis | Получение хлороводорода из водорода и хлора | OK | fallback | — |
+| fb04 | out_of_rules_synthesis | Получение фосфорной кислоты из железа | OK | fallback | — |
 | fb05 | out_of_rules_synthesis | Напиши реакцию получения серной кислоты из железа и воды | OK | fallback | — |
 | fb06 | unsupported_ion | Какой заряд иона SO4? | OK | fallback | — |
 | fb07 | outside_program | Какой цвет имеет раствор CuSO4? | OK | fallback | — |

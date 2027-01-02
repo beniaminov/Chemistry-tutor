@@ -199,6 +199,57 @@
       "zommer_pages": [41]
     },
     {
+      "id": "fp20",
+      "category": "synthesis",
+      "question": "Показать формулы получения фосфорной кислоты из фосфора?",
+      "expected": "answer",
+      "engine": "synthesis_fast_path",
+      "must_contain": [
+        "4P + 5O2 = 2P2O5",
+        "P2O5 + 3H2O = 2H3PO4"
+      ],
+      "textbook_pages": [51, 91],
+      "zommer_pages": []
+    },
+    {
+      "id": "fp21",
+      "category": "synthesis",
+      "question": "Получение серной кислоты?",
+      "expected": "answer",
+      "engine": "synthesis_fast_path",
+      "must_contain": [
+        "S + O2 = SO2",
+        "2SO2 + O2 = 2SO3",
+        "SO3 + H2O = H2SO4"
+      ],
+      "explanation_contains": ["типовая цепочка"],
+      "textbook_pages": [91],
+      "zommer_pages": [160, 161, 251]
+    },
+    {
+      "id": "fp22",
+      "category": "synthesis",
+      "question": "Получение соляной кислоты из хлора? Показать формулы.",
+      "expected": "answer",
+      "engine": "synthesis_fast_path",
+      "must_contain": [
+        "H2 + Cl2 = 2HCl",
+        "Растворение хлороводорода HCl в воде"
+      ],
+      "textbook_pages": [77, 110],
+      "zommer_pages": []
+    },
+    {
+      "id": "fp23",
+      "category": "synthesis",
+      "question": "Получение хлороводорода из водорода и хлора",
+      "expected": "answer",
+      "engine": "synthesis_fast_path",
+      "must_contain": ["H2 + Cl2 = 2HCl"],
+      "textbook_pages": [77, 110],
+      "zommer_pages": []
+    },
+    {
       "id": "fb01",
       "category": "unsupported_structure",
       "question": "Опишите строение атома.",
@@ -219,7 +270,7 @@
     {
       "id": "fb04",
       "category": "out_of_rules_synthesis",
-      "question": "Получение хлороводорода из водорода и хлора",
+      "question": "Получение фосфорной кислоты из железа",
       "expected": "fallback"
     },
     {

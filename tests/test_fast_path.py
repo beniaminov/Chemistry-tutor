@@ -879,6 +879,84 @@ class FastPathRouterTests(unittest.TestCase):
                 )
                 self.assert_proven(result)
 
+    def test_synthesis_fast_path_for_reported_questions(self):
+        phosphoric = fast_path.try_fast_answer(
+            "Показать формулы получения фосфорной кислоты из фосфора?"
+        )
+        self.assertIsNotNone(phosphoric)
+        self.assertEqual(
+            phosphoric["derivation"]["engine"], "synthesis_fast_path"
+        )
+        for equation in (
+            "4P + 5O2 = 2P2O5",
+            "P2O5 + 3H2O = 2H3PO4",
+        ):
+            self.assertIn(equation, phosphoric["answer"])
+        self.assertEqual(phosphoric["pages"], [51, 91])
+        self.assertEqual(phosphoric["zommer_pages"], [])
+        self.assert_proven(phosphoric)
+        self.assertEqual(
+            phosphoric["answer_basis"],
+            "вывод по правилу и указанным источникам",
+        )
+
+        sulfuric = fast_path.try_fast_answer("Получение серной кислоты?")
+        self.assertIsNotNone(sulfuric)
+        self.assertEqual(
+            sulfuric["derivation"]["engine"], "synthesis_fast_path"
+        )
+        for equation in (
+            "S + O2 = SO2",
+            "2SO2 + O2 = 2SO3",
+            "SO3 + H2O = H2SO4",
+        ):
+            self.assertIn(equation, sulfuric["answer"])
+        self.assertIn("типовая цепочка", sulfuric["explanation"])
+        self.assertEqual(sulfuric["pages"], [91])
+        self.assertEqual(sulfuric["zommer_pages"], [160, 161, 251])
+        self.assert_proven(sulfuric)
+
+        for question in (
+            "Получение соляной кислоты из хлора? Показать формулы.",
+            "Получение хлороводорода из водорода и хлора",
+        ):
+            with self.subTest(question=question):
+                hydrochloric = fast_path.try_fast_answer(question)
+                self.assertIsNotNone(hydrochloric)
+                self.assertEqual(
+                    hydrochloric["derivation"]["engine"],
+                    "synthesis_fast_path",
+                )
+                self.assertIn("H2 + Cl2 = 2HCl", hydrochloric["answer"])
+                self.assertIn(
+                    "Растворение хлороводорода HCl в воде",
+                    hydrochloric["answer"],
+                )
+                self.assertEqual(hydrochloric["pages"], [77, 110])
+                self.assertEqual(hydrochloric["zommer_pages"], [])
+                self.assert_proven(hydrochloric)
+                textbook_quotes = [
+                    quote
+                    for quote in hydrochloric["quotes"]
+                    if quote.get("source_type") == "textbook"
+                ]
+                self.assertEqual(
+                    sorted(quote["page"] for quote in textbook_quotes),
+                    [77, 110],
+                )
+                self.assertIn(
+                    "«Растворив его в воде, они получили кислоту, "
+                    "которую назвали соляной кислотой» (учебник, с. 77)",
+                    hydrochloric["formatted"],
+                )
+
+        for question in (
+            "Получение фосфорной кислоты из железа",
+            "Получение фосфорной кислоты из чего-нибудь",
+        ):
+            with self.subTest(question=question):
+                self.assertIsNone(fast_path.try_fast_answer(question))
+
     def test_all_ontology_rules_have_executable_mapping(self):
         ontology = ontology_module.load_ontology(ONTOLOGY_PATH)
         expected = {entry.local_name for entry in ontology.rules}
